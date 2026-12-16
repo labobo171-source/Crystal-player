@@ -9,7 +9,6 @@ import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,13 +20,12 @@ import android.widget.*;
 import java.util.ArrayList;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.ContextCompat;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_AUDIO=41;
     private final ArrayList<Track> tracks=new ArrayList<>();
     private ArrayAdapter<String> adapter;
-    private MediaPlayer player;
-    private AudioEffectsManager effects;
     private int current=-1;
     private TextView nowTitle, playButton;
     private Button surroundButton, speakersButton, trebleButton;
@@ -45,8 +43,10 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(Color.rgb(8,12,29));
         getWindow().setNavigationBarColor(Color.rgb(8,12,29));
-        effects=new AudioEffectsManager();
         buildUi();
+        android.content.SharedPreferences prefs=getSharedPreferences("crystal_audio",MODE_PRIVATE);
+        surround=prefs.getBoolean("surround",false);speakers=prefs.getBoolean("speakers",false);treble=prefs.getBoolean("treble",false);
+        refreshEffectButtons();
         if(hasAudioPermission()) loadTracks(); else requestAudioPermission();
     }
 
@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
     }
     private Button effectButton(String title,String subtitle,int type){
         Button b=new Button(this);b.setAllCaps(false);b.setText(title+"\n"+subtitle);b.setTextSize(10);b.setTextColor(muted);b.setPadding(dp(3),dp(5),dp(3),dp(5));b.setBackground(bg(Color.rgb(24,34,61),Color.rgb(18,26,48),16));
-        b.setOnClickListener(v->{if(type==0){surround=!surround;effects.set3DSurround(surround);}else if(type==1){speakers=!speakers;effects.set3DSpeakers(speakers);}else{treble=!treble;effects.setTrebleBoost(treble);}refreshEffectButtons();});
+        b.setOnClickListener(v->{if(type==0){surround=!surround;sendEffects();}else if(type==1){speakers=!speakers;sendEffects();}else{treble=!treble;sendEffects();}refreshEffectButtons();});
         return b;
     }
     private void refreshEffectButtons(){
@@ -161,17 +161,25 @@ public class MainActivity extends Activity {
     }
     private void playIndex(int index){
         if(index<0||index>=tracks.size())return;
-        try{
-            releasePlayer();current=index;player=new MediaPlayer();player.setDataSource(this,tracks.get(index).uri);player.setOnPreparedListener(mp->{mp.start();effects.attachAudioSession(mp.getAudioSessionId());nowTitle.setText("در حال پخش  •  "+tracks.get(current).title);playButton.setText("Ⅱ");});
-            player.setOnCompletionListener(mp->{int next=current+1;if(next<tracks.size())playIndex(next);else{playButton.setText("▶");nowTitle.setText("پخش فهرست به پایان رسید");}});
-            player.setOnErrorListener((mp,what,extra)->{Toast.makeText(this,"پخش این فایل امکان‌پذیر نیست.",Toast.LENGTH_SHORT).show();return true;});
-            player.prepareAsync();
-        }catch(Exception e){Toast.makeText(this,"خطا در پخش آهنگ",Toast.LENGTH_SHORT).show();}
+        current=index;
+        ArrayList<Uri> uris=new ArrayList<>();ArrayList<String> names=new ArrayList<>();
+        for(Track t:tracks){uris.add(t.uri);names.add(t.title);}
+        Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_PLAY);
+        i.putParcelableArrayListExtra("playlist_uris",uris);i.putStringArrayListExtra("playlist_titles",names);
+        i.putExtra("playlist_index",index);i.putExtra("surround",surround);i.putExtra("speakers",speakers);i.putExtra("treble",treble);
+        ContextCompat.startForegroundService(this,i);
+        nowTitle.setText("در حال پخش  •  "+tracks.get(index).title);playButton.setText("Ⅱ");
     }
     private void togglePlayback(){
-        if(player==null){if(!tracks.isEmpty())playIndex(current<0?0:current);return;}
-        if(player.isPlaying()){player.pause();playButton.setText("▶");}else{player.start();playButton.setText("Ⅱ");}
+        if(current<0){if(!tracks.isEmpty())playIndex(0);return;}
+        Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_TOGGLE);startService(i);
+        playButton.setText(playButton.getText().toString().equals("Ⅱ")?"▶":"Ⅱ");
     }
-    private void releasePlayer(){if(player!=null){try{player.stop();}catch(Exception ignored){}player.release();player=null;}if(effects!=null)effects.release();}
-    @Override protected void onDestroy(){releasePlayer();super.onDestroy();}
+    private void sendEffects(){
+        getSharedPreferences("crystal_audio",MODE_PRIVATE).edit().putBoolean("surround",surround).putBoolean("speakers",speakers).putBoolean("treble",treble).apply();
+        Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_EFFECTS);
+        i.putExtra("surround",surround);i.putExtra("speakers",speakers);i.putExtra("treble",treble);
+        try{startService(i);}catch(Exception ignored){}
+    }
+    @Override protected void onDestroy(){super.onDestroy();}
 }
