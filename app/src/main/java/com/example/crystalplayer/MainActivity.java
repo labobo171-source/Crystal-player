@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(Color.rgb(8,12,29));
         getWindow().setNavigationBarColor(Color.rgb(8,12,29));
-        effects=new AudioEffectsManager(this);
+        effects=new AudioEffectsManager();
         buildUi();
         if(hasAudioPermission()) loadTracks(); else requestAudioPermission();
     }
