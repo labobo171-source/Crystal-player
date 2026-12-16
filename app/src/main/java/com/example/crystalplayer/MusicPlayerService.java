@@ -18,7 +18,9 @@ public class MusicPlayerService extends Service {
         ACTION_EFFECTS="crystal.EFFECTS", ACTION_STOP="crystal.STOP", ACTION_MODES="crystal.MODES", ACTION_SEEK="crystal.SEEK";
     private static final String CHANNEL="crystal_playback";
     private static final int NOTIFICATION_ID=73;
-    private MediaPlayer player;\n    public static volatile int activeAudioSessionId=0;\n    public static volatile String lastPlaybackError="";
+    private MediaPlayer player;
+    public static volatile int activeAudioSessionId=0;
+    public static volatile String lastPlaybackError="";
     private static volatile ArrayList<Uri> pendingUris;
     private static volatile ArrayList<String> pendingTitles;
     public static void setPendingPlaylist(ArrayList<Uri> uris,ArrayList<String> names){pendingUris=new ArrayList<>(uris);pendingTitles=new ArrayList<>(names);}
