@@ -71,8 +71,7 @@ public class MusicPlayerService extends Service {
     private void skip(int step){
         if(playlist.isEmpty())return;
         if(step<0)index=Math.max(0,index-1);
-        else if(repeatMode==2){playCurrent();return;}
-        else {int n=nextIndex();if(n<0){index=0;}else index=n;}
+        else {int n;if(shuffle&&playlist.size()>1){n=index;while(n==index)n=new Random().nextInt(playlist.size());}else n=index+1<playlist.size()?index+1:(repeatMode==1?0:0);index=n; }
         playCurrent();
     }
     private void applyEffects(){
