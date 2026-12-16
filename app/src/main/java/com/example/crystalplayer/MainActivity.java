@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
     LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
     void buildShell(){
-        shell=vertical();shell.setBackgroundColor(bg);setContentView(shell);
+        shell=vertical();GradientDrawable pageBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{bg,palette[theme][1],bg});shell.setBackground(pageBg);setContentView(shell);
         content=vertical();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.addView(content);
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         nav=horizontal();nav.setPadding(dp(6),dp(8),dp(6),dp(7));nav.setBackground(rounded(panel,bg,20,alpha(accent,95)));
@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
     void buildPlayerPage(){
         FrameLayout hero=new FrameLayout(this);int heroStart=theme==5?0xFF3E0B32:palette[theme][1];int heroMid=theme==5?0xFF74164F:palette[theme][2];int heroEnd=theme==5?0xFF4B103D:palette[theme][1];GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{heroStart,heroMid,heroEnd});heroBg.setCornerRadius(dp(25));heroBg.setStroke(dp(1),alpha(accent,190));hero.setBackground(heroBg);hero.setClipToOutline(true);
         ArtView art=new ArtView(this,theme);hero.addView(art,new FrameLayout.LayoutParams(-1,-1));
-        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(rounded(bg,bg,100,alpha(glow,180)));cover.setImageDrawable(current>=0&&current<tracks.size()?getAlbumArt(tracks.get(current).album):rounded(palette[theme][2],panel,100,alpha(accent,180)));if(current>=0&&current<tracks.size()){cover.setTag(tracks.get(current).album);loadAlbumArt(tracks.get(current).album,cover);}FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(dp(160),dp(160),Gravity.TOP|Gravity.CENTER_HORIZONTAL);cp.topMargin=dp(28);cover.setElevation(dp(8));hero.addView(cover,cp);
+        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);GradientDrawable coverFrame=new GradientDrawable();coverFrame.setShape(GradientDrawable.OVAL);coverFrame.setColor(bg);coverFrame.setStroke(dp(3),glow);cover.setBackground(coverFrame);cover.setClipToOutline(true);cover.setImageDrawable(current>=0&&current<tracks.size()?getAlbumArt(tracks.get(current).album):rounded(palette[theme][2],panel,100,alpha(accent,180)));if(current>=0&&current<tracks.size()){cover.setTag(tracks.get(current).album);loadAlbumArt(tracks.get(current).album,cover);}FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(dp(160),dp(160),Gravity.TOP|Gravity.CENTER_HORIZONTAL);cp.topMargin=dp(28);cover.setElevation(dp(10));hero.addView(cover,cp);
         LinearLayout info=vertical();info.setGravity(Gravity.CENTER);TextView tagline=label("IMMERSIVE CRYSTAL SOUND",11,glow,true);tagline.setGravity(Gravity.CENTER);TextView sub=label("صدای فراگیر • وضوح کریستالی",10,0xFFB8C6D9,false);sub.setGravity(Gravity.CENTER);
         info.addView(tagline);info.addView(sub);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM);ip.bottomMargin=dp(7);hero.addView(info,ip);
         LinearLayout.LayoutParams hp=lp(-1,252);hp.topMargin=dp(5);content.addView(hero,hp);
@@ -184,39 +184,81 @@ public class MainActivity extends Activity {
     String duration(long ms){long s=Math.max(0,ms/1000);return String.format(java.util.Locale.US,"%02d:%02d",s/60,s%60);}
     @Override protected void onDestroy(){handler.removeCallbacks(tick);io.shutdown();super.onDestroy();}
     class ArtView extends View{
-        Paint p=new Paint(3);int style;
-        ArtView(Context c,int s){super(c);style=s;}
-        void color(int value){p.setColor(value);p.setShader(null);}
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final int style;
+        ArtView(Context c,int s){super(c);style=s;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        int withAlpha(int color,int a){return (color&0x00ffffff)|(Math.max(0,Math.min(255,a))<<24);}
+        void fill(Canvas c,int color){p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);}
+        void stroke(int color,float width){p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(width);p.setColor(color);p.setStrokeCap(Paint.Cap.ROUND);}
+        void glow(Canvas c,float x,float y,float radius,int color,int alpha){
+            p.setStyle(Paint.Style.FILL);p.setShader(new RadialGradient(x,y,radius,new int[]{withAlpha(color,alpha),withAlpha(color,alpha/3),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));c.drawCircle(x,y,radius,p);p.setShader(null);
+        }
+        void line(Canvas c,float x1,float y1,float x2,float y2,int color,float width){
+            stroke(color,width);c.drawLine(x1,y1,x2,y2,p);
+        }
+        void crystal(Canvas c,float x,float y,float size,int color){
+            Path q=new Path();q.moveTo(x,y-size);q.lineTo(x+size*.38f,y-size*.25f);q.lineTo(x+size*.25f,y+size);q.lineTo(x-size*.25f,y+size);q.lineTo(x-size*.38f,y-size*.25f);q.close();
+            p.setStyle(Paint.Style.FILL);p.setShader(new LinearGradient(x-size*.3f,y-size,x+size*.3f,y+size,new int[]{withAlpha(glow,210),withAlpha(color,100),withAlpha(accent,180)},null,Shader.TileMode.CLAMP));c.drawPath(q,p);p.setShader(null);
+            stroke(withAlpha(glow,220),dp(1));c.drawPath(q,p);line(c,x,y-size,x,y+size,withAlpha(Color.WHITE,150),dp(1));
+        }
+        void tree(Canvas c,float x,float base,float scale,int color){
+            fill(c,color);p.setStrokeWidth(dp(3)*scale);c.drawRect(x-dp(2)*scale,base-dp(34)*scale,x+dp(2)*scale,base,p);
+            for(int j=0;j<4;j++){float yy=base-dp(22+j*11)*scale;Path leaf=new Path();leaf.moveTo(x,yy-dp(19)*scale);leaf.lineTo(x-dp(13-j*2)*scale,yy+dp(3)*scale);leaf.lineTo(x+dp(13-j*2)*scale,yy+dp(3)*scale);leaf.close();c.drawPath(leaf,p);}
+        }
+        void rose(Canvas c,float x,float y,float r){
+            glow(c,x,y,r*1.7f,accent,75);
+            for(int k=0;k<3;k++){p.setStyle(Paint.Style.FILL);p.setShader(new RadialGradient(x-r*.15f,y-r*.2f,r,new int[]{withAlpha(0xFFFFB4D9,230),withAlpha(0xFFE51C79,210),withAlpha(0xFF690B42,245)},null,Shader.TileMode.CLAMP));c.save();c.rotate(k*60,x,y);RectF oval=new RectF(x-r*.58f,y-r*.9f,x+r*.58f,y+r*.48f);c.drawOval(oval,p);c.restore();p.setShader(null);}
+            stroke(withAlpha(0xFFFFC4E2,200),dp(1));c.drawCircle(x,y,r*.2f,p);
+        }
         protected void onDraw(Canvas c){
-            super.onDraw(c);
-            float w=getWidth(),h=getHeight(),cx=w/2,cy=h*.43f;
+            super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w*.5f,cy=h*.43f;
             int a=accent,l=glow;
-            RadialGradient halo=new RadialGradient(cx,cy,w*.72f,new int[]{alpha(l,115),alpha(a,48),Color.TRANSPARENT},null,Shader.TileMode.CLAMP);
-            p.setShader(halo);c.drawRect(0,0,w,h,p);p.setShader(null);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+            int top=palette[style][0],mid=palette[style][1],bottom=palette[style][2];
+            p.setStyle(Paint.Style.FILL);p.setShader(new LinearGradient(0,0,w,h,new int[]{top,mid,bottom,top},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,p);p.setShader(null);
+            glow(c,cx,cy,Math.max(w,h)*.62f,a,55);
             if(style==0){
-                for(int k=0;k<7;k++){p.setStrokeWidth(dp(1.2f+k*.16f));p.setColor(alpha(k%2==0?l:a,100-k*8));Path wave=new Path();for(int x=0;x<=w;x+=dp(5)){float y=(float)(h*.69+Math.sin(x*.018+k*.72)*dp(12+k*3)+Math.sin(x*.039+k)*dp(5));if(x==0)wave.moveTo(x,y);else wave.lineTo(x,y);}c.drawPath(wave,p);}
-                p.setStyle(Paint.Style.FILL);for(int i=0;i<58;i++){float x=(i*73%Math.max(1,(int)w)),y=(i*47%Math.max(1,(int)(h*.8f)));p.setColor(alpha(l,70+(i*19)%150));c.drawCircle(x,y,dp(1+(i%3)*.45f),p);}
+                // Neon blue: flowing energy ribbons and an illuminated equalizer skyline.
+                for(int k=0;k<8;k++){Path wave=new Path();float base=h*(.68f+k*.018f);for(int x=0;x<=w;x+=dp(4)){float xx=x;float yy=(float)(base+Math.sin(x*.018+k*.55)*dp(12+k*2)+Math.sin(x*.043+k)*dp(5));if(x==0)wave.moveTo(xx,yy);else wave.lineTo(xx,yy);}stroke(withAlpha(k%2==0?l:a,150-k*12),dp(1.2f+k*.12f));c.drawPath(wave,p);}
+                for(int i=0;i<34;i++){float x=w*(i+.5f)/34f;float bar=dp(8+(i*17%27));glow(c,x,h*.76f,dp(14),a,65);fill(c,withAlpha(l,170));c.drawRoundRect(x-dp(1.3f),h*.76f-bar,x+dp(1.3f),h*.76f,dp(2),dp(2),p);}
+                for(int i=0;i<42;i++){float x=(i*79%Math.max(1,(int)w)),y=(i*43%Math.max(1,(int)h));fill(c,withAlpha(l,100+(i*13)%130));c.drawCircle(x,y,dp(1+i%2),p);}
             }else if(style==1){
-                p.setStrokeWidth(dp(1.4f));for(int i=0;i<9;i++){float r=dp(18+i*13);p.setColor(alpha(i%2==0?l:a,150-i*9));c.drawCircle(cx,cy,r,p);}
-                p.setStyle(Paint.Style.FILL);for(int i=0;i<18;i++){float x=cx+(float)Math.cos(i*2.4)*dp(28+i%4*22),y=cy+(float)Math.sin(i*2.4)*dp(22+i%5*15);p.setColor(alpha(l,110));c.drawCircle(x,y,dp(2+i%3),p);}
+                // Crystal violet: faceted crystal clusters on both sides.
+                for(int i=0;i<5;i++){stroke(withAlpha(l,90-i*12),dp(1));c.drawCircle(cx,cy,dp(75+i*17),p);}
+                crystal(c,w*.12f,h*.73f,dp(38),a);crystal(c,w*.22f,h*.78f,dp(26),l);crystal(c,w*.82f,h*.75f,dp(43),a);crystal(c,w*.9f,h*.8f,dp(25),l);
+                for(int i=0;i<28;i++){float x=(i*67%Math.max(1,(int)w)),y=(i*41%Math.max(1,(int)h));glow(c,x,y,dp(7),l,60);fill(c,withAlpha(l,150));c.drawCircle(x,y,dp(1.4f),p);}
             }else if(style==2){
-                for(int i=0;i<9;i++){p.setStrokeWidth(dp(2));p.setColor(alpha(i%2==0?l:a,150-i*10));RectF r=new RectF(cx-w*.48f+i*dp(8),cy-h*.13f-i*dp(7),cx+w*.48f-i*dp(8),cy+h*.13f+i*dp(7));c.drawOval(r,p);}
-                p.setStyle(Paint.Style.FILL);for(int i=0;i<70;i++){float x=(i*97%Math.max(1,(int)w)),y=(i*61%Math.max(1,(int)h));p.setColor(alpha(l,35+(i*13)%130));c.drawCircle(x,y,dp(1+(i%3)),p);}
+                // Premium gold: layered metallic light trails and warm sparks.
+                for(int k=0;k<7;k++){Path ribbon=new Path();float yy=h*(.59f+k*.025f);ribbon.moveTo(-dp(12),yy);ribbon.cubicTo(w*.22f,yy-dp(75+k*5),w*.55f,yy+dp(75+k*3),w+dp(12),yy-dp(18));stroke(withAlpha(k%2==0?l:a,155-k*14),dp(1.5f+k*.25f));c.drawPath(ribbon,p);}
+                for(int i=0;i<5;i++){RectF oval=new RectF(cx-w*.48f+i*dp(8),cy-h*.12f-i*dp(7),cx+w*.48f-i*dp(8),cy+h*.12f+i*dp(7));stroke(withAlpha(l,100-i*12),dp(1));c.drawOval(oval,p);}
+                for(int i=0;i<70;i++){float x=(i*97%Math.max(1,(int)w)),y=(i*61%Math.max(1,(int)h));fill(c,withAlpha(l,45+(i*13)%150));c.drawCircle(x,y,dp(1+i%2),p);}
             }else if(style==3){
-                p.setStyle(Paint.Style.FILL);p.setColor(alpha(a,105));Path hill=new Path();hill.moveTo(0,h*.78f);hill.cubicTo(w*.2f,h*.34f,w*.34f,h*.85f,w*.52f,h*.58f);hill.cubicTo(w*.7f,h*.28f,w*.82f,h*.62f,w,h*.4f);hill.lineTo(w,h);hill.lineTo(0,h);hill.close();c.drawPath(hill,p);
-                p.setColor(alpha(l,75));Path river=new Path();river.moveTo(w*.43f,h);river.cubicTo(w*.58f,h*.83f,w*.38f,h*.75f,w*.58f,h*.56f);river.cubicTo(w*.7f,h*.42f,w*.67f,h*.35f,w*.72f,h*.25f);river.cubicTo(w*.55f,h*.56f,w*.62f,h*.7f,w*.49f,h);river.close();c.drawPath(river,p);
-                p.setStrokeWidth(dp(2));p.setStyle(Paint.Style.STROKE);for(int i=0;i<8;i++){float x=w*(.08f+i*.12f);p.setColor(alpha(l,90));c.drawLine(x,h*.25f,x+dp(8),h*.12f,p);}
+                // Nature: sunlit canopy, layered forest, waterfall and river.
+                glow(c,w*.78f,h*.19f,w*.28f,0xFFFFD66B,150);fill(c,withAlpha(0xFFFFE7A0,220));c.drawCircle(w*.78f,h*.19f,dp(19),p);
+                Path canopy=new Path();canopy.moveTo(0,h*.48f);canopy.cubicTo(w*.18f,h*.23f,w*.32f,h*.45f,w*.48f,h*.35f);canopy.cubicTo(w*.68f,h*.17f,w*.84f,h*.35f,w,h*.2f);canopy.lineTo(w,0);canopy.lineTo(0,0);canopy.close();fill(c,withAlpha(0xFF123D27,230));c.drawPath(canopy,p);
+                Path hills=new Path();hills.moveTo(0,h*.72f);hills.cubicTo(w*.2f,h*.48f,w*.35f,h*.8f,w*.53f,h*.58f);hills.cubicTo(w*.7f,h*.38f,w*.84f,h*.65f,w,h*.47f);hills.lineTo(w,h);hills.lineTo(0,h);hills.close();fill(c,withAlpha(0xFF0B3C2A,235));c.drawPath(hills,p);
+                Path fall=new Path();fall.moveTo(w*.53f,h*.48f);fall.cubicTo(w*.49f,h*.64f,w*.57f,h*.71f,w*.48f,h*.82f);fall.lineTo(w*.66f,h);fall.cubicTo(w*.62f,h*.77f,w*.7f,h*.64f,w*.62f,h*.48f);fall.close();p.setShader(new LinearGradient(w*.5f,h*.5f,w*.66f,h,0xCCB7FFF0,0x2270DDBB,Shader.TileMode.CLAMP));c.drawPath(fall,p);p.setShader(null);
+                for(int i=0;i<7;i++){float x=w*(.04f+i*.145f);tree(c,x,h*.77f,0.65f+(i%3)*.18f,withAlpha(i%2==0?0xFF092C20:0xFF175238,245));}
+                for(int i=0;i<22;i++){float x=(i*73%Math.max(1,(int)w)),y=(i*47%Math.max(1,(int)(h*.48f)));glow(c,x,y,dp(8),0xFFFFD66B,45);}
             }else if(style==4){
-                p.setStyle(Paint.Style.FILL);Random r=new Random(19);for(int i=0;i<110;i++){float x=r.nextFloat()*w,y=r.nextFloat()*h*.9f;p.setColor(alpha(i%4==0?l:a,65+r.nextInt(160)));c.drawCircle(x,y,dp(.8f+r.nextFloat()*1.8f),p);}
-                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));for(int i=0;i<5;i++){p.setColor(alpha(l,115-i*12));c.drawOval(new RectF(cx-w*.42f+i*dp(9),cy-h*.16f-i*dp(7),cx+w*.42f-i*dp(9),cy+h*.16f+i*dp(7)),p);}
+                // Space: star field, planets, and spiral galaxies.
+                Random rnd=new Random(73);for(int i=0;i<115;i++){float x=rnd.nextFloat()*w,y=rnd.nextFloat()*h;float rr=dp(.6f+rnd.nextFloat()*1.7f);glow(c,x,y,rr*5,l,55);fill(c,withAlpha(i%5==0?0xFFFFD7FF:0xFFE2E9FF,120+rnd.nextInt(130)));c.drawCircle(x,y,rr,p);}
+                glow(c,w*.82f,h*.25f,dp(57),0xFF8A49FF,105);p.setShader(new RadialGradient(w*.82f,h*.25f,dp(35),new int[]{0xFFFFC9FF,0xFF8D42E8,0xFF29135E,Color.TRANSPARENT},null,Shader.TileMode.CLAMP));c.drawCircle(w*.82f,h*.25f,dp(35),p);p.setShader(null);
+                stroke(withAlpha(0xFFB88CFF,180),dp(2));c.drawOval(new RectF(w*.69f,h*.20f,w*.95f,h*.30f),p);
+                glow(c,w*.16f,h*.65f,dp(40),0xFF397EFF,100);fill(c,0xFF132D72);c.drawCircle(w*.16f,h*.65f,dp(19),p);stroke(withAlpha(0xFF78BFFF,170),dp(1));c.drawCircle(w*.16f,h*.65f,dp(19),p);
+                for(int g=0;g<2;g++){float gx=g==0?w*.28f:w*.78f,gy=g==0?h*.4f:h*.73f;for(int k=0;k<4;k++){stroke(withAlpha(k%2==0?0xFFB77AFF:0xFF65A9FF,115-k*18),dp(1.2f));c.save();c.rotate(k*23,gx,gy);c.drawOval(new RectF(gx-dp(28+k*4),gy-dp(9+k*2),gx+dp(28+k*4),gy+dp(9+k*2)),p);c.restore();}}
             }else{
-                p.setStyle(Paint.Style.STROKE);for(int i=0;i<6;i++){p.setStrokeWidth(dp(2));p.setColor(alpha(i%2==0?l:a,145-i*13));Path petal=new Path();petal.moveTo(cx,cy);petal.cubicTo(cx-dp(56+i*5),cy-dp(52+i*7),cx-dp(12),cy-dp(92+i*8),cx,cy);petal.cubicTo(cx+dp(12),cy-dp(92+i*8),cx+dp(56+i*5),cy-dp(52+i*7),cx,cy);c.save();c.rotate(i*60,cx,cy);c.drawPath(petal,p);c.restore();}
-                p.setStyle(Paint.Style.FILL);p.setColor(alpha(l,130));c.drawCircle(cx,cy,dp(8),p);
-                p.setColor(alpha(a,90));for(int i=0;i<42;i++){float x=(i*83%Math.max(1,(int)w)),y=(i*59%Math.max(1,(int)h));c.drawCircle(x,y,dp(1+i%2),p);}
+                // Rose pink: large blooming roses, drifting petals and silk-like ribbons.
+                for(int k=0;k<5;k++){Path ribbon=new Path();ribbon.moveTo(-dp(10),h*(.62f+k*.035f));ribbon.cubicTo(w*.25f,h*(.42f+k*.03f),w*.65f,h*(.86f-k*.02f),w+dp(10),h*(.53f+k*.025f));stroke(withAlpha(k%2==0?l:a,125-k*14),dp(1.4f+k*.2f));c.drawPath(ribbon,p);}
+                rose(c,w*.13f,h*.74f,dp(24));rose(c,w*.88f,h*.72f,dp(32));rose(c,w*.78f,h*.23f,dp(18));
+                for(int i=0;i<25;i++){float x=(i*59%Math.max(1,(int)w)),y=(i*83%Math.max(1,(int)h));c.save();c.rotate(i*29,x,y);fill(c,withAlpha(i%2==0?0xFFFF70B9:0xFFFFB4D9,155));RectF petal=new RectF(x-dp(3),y-dp(6),x+dp(3),y+dp(6));c.drawOval(petal,p);c.restore();}
             }
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));p.setColor(alpha(l,170));c.drawCircle(cx,cy,Math.min(w,h)*.36f,p);p.setColor(alpha(a,110));c.drawCircle(cx,cy,Math.min(w,h)*.40f,p);
-            p.setStyle(Paint.Style.FILL);
+            // Shared luminous circular frame behind the album artwork.
+            float radius=Math.min(w,h)*.36f;
+            glow(c,cx,cy,radius+dp(8),accent,38);
+            stroke(withAlpha(glow,205),dp(1.5f));c.drawCircle(cx,cy,radius,p);
+            stroke(withAlpha(accent,130),dp(1));c.drawCircle(cx,cy,radius+dp(7),p);
+            for(int i=0;i<32;i++){double ang=i*Math.PI*2/32;float x=cx+(float)Math.cos(ang)*(radius+dp(8)),y=cy+(float)Math.sin(ang)*(radius+dp(8));fill(c,withAlpha(glow,100+(i%4)*25));c.drawCircle(x,y,dp(i%4==0?2:1),p);}
+            p.setShader(null);p.setStyle(Paint.Style.FILL);
         }
     }
 }
