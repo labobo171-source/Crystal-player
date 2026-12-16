@@ -1,186 +1,181 @@
 package com.example.crystalplayer;
 
 import android.Manifest;
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.ContentUris;
-import android.content.Intent;
+import android.app.*;
+import android.content.*;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.*;
+import android.graphics.drawable.*;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Bundle;
+import android.os.*;
 import android.provider.MediaStore;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
+import android.view.*;
 import android.widget.*;
-import java.util.ArrayList;
-import java.util.Random;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import java.io.InputStream;
+import java.util.*;
 
 public class MainActivity extends Activity {
-    private static final int REQUEST_AUDIO=41;
-    private final ArrayList<Track> tracks=new ArrayList<>();
-    private ArrayAdapter<String> adapter;
-    private int current=-1, themeIndex=0, repeatMode=0;
-    private boolean shuffle=false, surround=false, speakers=false, treble=false;
-    private TextView nowTitle, nowArtist, playButton, shuffleButton, repeatButton;
-    private Button surroundButton, speakersButton, trebleButton;
-    private LinearLayout root, effectsRow;
-    private ListView list;
-    private int white=Color.WHITE, muted=Color.rgb(166,177,204), accent=Color.rgb(70,210,255);
-    private final String[] themeNames={"آبی نئونی","بنفش کریستالی","طلایی پریمیوم","طبیعت چهار فصل","فضایی","رز صورتی"};
-    private final int[][] palettes={
-        {0xFF050B20,0xFF071D42,0xFF102B58,0xFF31D9FF,0xFF83F3FF,0xFF10294B},
-        {0xFF090516,0xFF1A0938,0xFF35105C,0xFFB76BFF,0xFFE0B4FF,0xFF291044},
-        {0xFF080704,0xFF211707,0xFF49300B,0xFFFFC64D,0xFFFFE6A0,0xFF34230A},
-        {0xFF061713,0xFF12352C,0xFF245A47,0xFF73E6B1,0xFFB5F5D6,0xFF183D32},
-        {0xFF030817,0xFF071638,0xFF142C5B,0xFF4B9DFF,0xFFB4D8FF,0xFF10234B},
-        {0xFF160611,0xFF350D2B,0xFF5B1647,0xFFFF63B5,0xFFFFB5DB,0xFF401332}
+    static final int REQ=41;
+    static final String PREF="crystal_audio";
+    final ArrayList<Track> tracks=new ArrayList<>(), favorites=new ArrayList<>();
+    final ArrayList<Integer> favoriteIds=new ArrayList<>();
+    final String[] themeNames={"آبی نئونی","بنفش کریستالی","طلایی پریمیوم","طبیعت چهار فصل","فضایی","رز صورتی"};
+    final int[][] palette={
+        {0xFF030916,0xFF071A37,0xFF123B70,0xFF12CFFF,0xFF9AF4FF,0xFF06254B},
+        {0xFF080312,0xFF1A0735,0xFF37106B,0xFFB65CFF,0xFFE2B5FF,0xFF27094D},
+        {0xFF080704,0xFF1C1508,0xFF45300C,0xFFFFC94F,0xFFFFE6A0,0xFF332308},
+        {0xFF061712,0xFF10372B,0xFF28644A,0xFF70E6B1,0xFFC1F7D9,0xFF174334},
+        {0xFF020714,0xFF061735,0xFF102E63,0xFF42A5FF,0xFFB8E3FF,0xFF0B2654},
+        {0xFF140510,0xFF320B29,0xFF5C1648,0xFFFF55B3,0xFFFFB8DF,0xFF3D1030}
     };
+    int theme=0, current=-1, repeat=0, screen=0, accent, bg, panel, glow;
+    boolean shuffle=false, playing=false, surround=false, speakers=false, treble=false;
+    LinearLayout shell, content, nav;
+    TextView title, artist, timeNow, timeEnd, play, shuffleBtn, repeatBtn;
+    SeekBar seek;
+    ImageView cover;
+    TextView[] effectButtons=new TextView[3];
+    Handler handler=new Handler();
+    int progress=0;
     static class Track {
-        Uri uri; String title,artist;
-        Track(Uri u,String t,String a){uri=u;title=t;artist=a;}
+        long id,album,duration; Uri uri; String title,artist;
+        Track(long i,long al,long du,Uri u,String t,String ar){id=i;album=al;duration=du;uri=u;title=t;artist=ar;}
     }
-
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
-        android.content.SharedPreferences p=getSharedPreferences("crystal_audio",MODE_PRIVATE);
-        themeIndex=p.getInt("theme",0); if(themeIndex<0||themeIndex>=palettes.length)themeIndex=0;
+        android.content.SharedPreferences p=getSharedPreferences(PREF,0);
+        theme=p.getInt("theme",0);if(theme<0||theme>5)theme=0;
+        shuffle=p.getBoolean("shuffle",false);repeat=p.getInt("repeat_mode",0);
         surround=p.getBoolean("surround",false);speakers=p.getBoolean("speakers",false);treble=p.getBoolean("treble",false);
-        shuffle=p.getBoolean("shuffle",false);repeatMode=p.getInt("repeat_mode",0);
-        applySystemColors();buildUi();refreshEffectButtons();refreshTransportButtons();
-        if(hasAudioPermission())loadTracks();else requestAudioPermission();
+        for(int id:p.getString("favorites","").isEmpty()?new int[0]:parseIds(p.getString("favorites","")))favoriteIds.add(id);
+        colors();buildShell();
+        if(hasPermission())loadTracks();else ActivityCompat.requestPermissions(this,new String[]{Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE},REQ);
     }
-    private void applySystemColors(){
-        accent=palettes[themeIndex][3];
-        getWindow().setStatusBarColor(palettes[themeIndex][0]);
-        getWindow().setNavigationBarColor(palettes[themeIndex][0]);
+    int[] parseIds(String s){String[] a=s.split(",");int[] r=new int[a.length];for(int i=0;i<a.length;i++)try{r[i]=Integer.parseInt(a[i]);}catch(Exception e){r[i]=-1;}return r;}
+    boolean hasPermission(){return ContextCompat.checkSelfPermission(this,Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED;}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==REQ&&g.length>0&&g[0]==0)loadTracks();}
+    void colors(){accent=palette[theme][3];bg=palette[theme][0];panel=palette[theme][1];glow=palette[theme][4];getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);}
+    int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
+    GradientDrawable rounded(int c1,int c2,int radius,int stroke){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{c1,c2});d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;}
+    TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+    LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+    LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
+    void buildShell(){
+        shell=vertical();shell.setBackgroundColor(bg);setContentView(shell);
+        content=vertical();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.addView(content);
+        shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        nav=horizontal();nav.setPadding(dp(6),dp(8),dp(6),dp(7));nav.setBackground(rounded(panel,bg,20,alpha(accent,95)));
+        shell.addView(nav,lp(-1,66));showScreen(1);
     }
-    private boolean hasAudioPermission(){
-        String p=Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE;
-        return ContextCompat.checkSelfPermission(this,p)==PackageManager.PERMISSION_GRANTED;
+    int alpha(int c,int a){return (a<<24)|(c&0xffffff);}
+    void header(){
+        LinearLayout h=horizontal();h.setPadding(dp(4),dp(8),dp(4),dp(14));
+        TextView gem=label("◆",29,accent,true);h.addView(gem,lp(42,44));
+        LinearLayout brand=vertical();brand.addView(label("Crystal Player",21,glow,true));brand.addView(label("YOUR SOUND. YOUR SPACE.",9,0xFFB9C8DC,true));
+        h.addView(brand,new LinearLayout.LayoutParams(0,dp(45),1));
+        TextView settings=label("⚙",26,glow,true);settings.setGravity(Gravity.CENTER);settings.setOnClickListener(v->showScreen(3));h.addView(settings,lp(42,44));content.addView(h);
     }
-    private void requestAudioPermission(){
-        String p=Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE;
-        ActivityCompat.requestPermissions(this,new String[]{p},REQUEST_AUDIO);
+    void showScreen(int which){
+        screen=which;content.removeAllViews();nav.removeAllViews();
+        String[] names={"کتابخانه","در حال پخش","علاقه‌مندی","تنظیمات"};String[] icons={"▤","♫","♡","⚙"};
+        for(int i=0;i<4;i++){final int ix=i;LinearLayout item=vertical();item.setGravity(Gravity.CENTER);TextView ic=label(icons[i],21,i==which?accent:0xFF9AA9C1,true);ic.setGravity(Gravity.CENTER);TextView tx=label(names[i],10,i==which?glow:0xFF9AA9C1,i==which);tx.setGravity(Gravity.CENTER);item.addView(ic);item.addView(tx);item.setOnClickListener(v->showScreen(ix));nav.addView(item,new LinearLayout.LayoutParams(0,-1,1));}
+        header();
+        if(which==1)buildPlayerPage();
+        else if(which==0)buildLibraryPage(false);
+        else if(which==2)buildLibraryPage(true);
+        else buildSettingsPage();
     }
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){
-        super.onRequestPermissionsResult(r,p,g);
-        if(r==REQUEST_AUDIO&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)loadTracks();
-        else Toast.makeText(this,"برای نمایش آهنگ‌ها اجازه دسترسی به فایل‌های صوتی لازم است.",Toast.LENGTH_LONG).show();
+    void section(String s){TextView t=label(s,13,accent,true);t.setPadding(dp(3),dp(18),0,dp(9));content.addView(t);}
+    void buildPlayerPage(){
+        FrameLayout hero=new FrameLayout(this);hero.setBackground(rounded(panel,palette[theme][2],25,alpha(accent,180)));hero.setClipToOutline(true);
+        ArtView art=new ArtView(this,theme);hero.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(rounded(bg,bg,100,alpha(glow,180)));FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(dp(176),dp(176),Gravity.TOP|Gravity.CENTER_HORIZONTAL);cp.topMargin=dp(18);hero.addView(cover,cp);
+        LinearLayout info=vertical();info.setGravity(Gravity.CENTER);TextView tagline=label("IMMERSIVE CRYSTAL SOUND",11,glow,true);tagline.setGravity(Gravity.CENTER);TextView sub=label("صدای فراگیر • وضوح کریستالی",10,0xFFB8C6D9,false);sub.setGravity(Gravity.CENTER);
+        info.addView(tagline);info.addView(sub);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM);ip.bottomMargin=dp(7);hero.addView(info,ip);
+        LinearLayout.LayoutParams hp=lp(-1,252);hp.topMargin=dp(5);content.addView(hero,hp);
+        section("NOW PLAYING");
+        title=label(current>=0?tracks.get(current).title:"هنوز آهنگی انتخاب نشده",18,Color.WHITE,true);title.setGravity(Gravity.CENTER);content.addView(title,lp(-1,34));
+        artist=label(current>=0?tracks.get(current).artist:"کتابخانه موسیقی شما",12,0xFFB5C2D7,false);artist.setGravity(Gravity.CENTER);content.addView(artist,lp(-1,25));
+        LinearLayout times=horizontal();timeNow=label("00:00",10,glow,false);timeEnd=label(current>=0?duration(tracks.get(current).duration):"00:00",10,glow,false);times.addView(timeNow);times.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));times.addView(timeEnd);content.addView(times);
+        seek=new SeekBar(this);seek.setMax(current>=0?(int)Math.max(1,tracks.get(current).duration/1000):100);seek.setProgress(progress);seek.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));seek.setThumbTintList(android.content.res.ColorStateList.valueOf(glow));seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){Intent i=new Intent(MainActivity.this,MusicPlayerService.class);i.setAction("crystal.SEEK");i.putExtra("position",s.getProgress()*1000);startService(i);}public void onProgressChanged(SeekBar s,int p,boolean u){if(u)timeNow.setText(duration(p*1000L));}});content.addView(seek,lp(-1,28));
+        LinearLayout controls=horizontal();controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(6),0,dp(13));
+        shuffleBtn=control("⤨",shuffle,48);shuffleBtn.setOnClickListener(v->{shuffle=!shuffle;saveModes();sendModes();refreshModeButtons();});
+        TextView prev=control("◀▮",false,52);prev.setOnClickListener(v->command(MusicPlayerService.ACTION_PREVIOUS));
+        play=control(playing?"Ⅱ":"▶",true,66);play.setTextSize(25);play.setOnClickListener(v->{if(current<0){if(!tracks.isEmpty())playTrack(0);return;}command(MusicPlayerService.ACTION_TOGGLE);playing=!playing;play.setText(playing?"Ⅱ":"▶");});
+        TextView next=control("▮▶",false,52);next.setOnClickListener(v->command(MusicPlayerService.ACTION_NEXT));
+        repeatBtn=control(repeat==2?"↻¹":"↻",repeat>0,48);repeatBtn.setOnClickListener(v->{repeat=(repeat+1)%3;saveModes();sendModes();refreshModeButtons();});
+        controls.addView(shuffleBtn,lp(48,50));spacer(5,controls);controls.addView(prev,lp(52,52));spacer(5,controls);controls.addView(play,lp(66,66));spacer(5,controls);controls.addView(next,lp(52,52));spacer(5,controls);controls.addView(repeatBtn,lp(48,50));content.addView(controls);
+        section("PRO AUDIO ENHANCEMENTS");
+        LinearLayout fx=horizontal();String[] fxn={"3D SURROUND","3D SPEAKERS","TREBLE BOOST"};boolean[] states={surround,speakers,treble};String[] fxi={"◉","◖))","▥"};
+        for(int i=0;i<3;i++){final int n=i;LinearLayout card=vertical();card.setGravity(Gravity.CENTER);card.setBackground(rounded(panel,bg,16,alpha(accent,100)));TextView ic=label(fxi[i],23,states[i]?glow:accent,true);ic.setGravity(Gravity.CENTER);TextView tx=label(fxn[i],9,Color.WHITE,true);tx.setGravity(Gravity.CENTER);TextView st=label(states[i]?"روشن":"خاموش",9,0xFFB5C2D7,false);st.setGravity(Gravity.CENTER);card.addView(ic);card.addView(tx);card.addView(st);card.setOnClickListener(v->{if(n==0)surround=!surround;else if(n==1)speakers=!speakers;else treble=!treble;saveEffects();sendEffects();showScreen(1);});fx.addView(card,new LinearLayout.LayoutParams(0,dp(76),1));if(i<2)spacer(7,fx);}content.addView(fx);
+        LinearLayout shortcuts=horizontal();String[] quick={"♡\nعلاقه‌مندی","☷\nفهرست پخش","↗\nاشتراک‌گذاری","•••\nبیشتر"};for(int i=0;i<4;i++){final int n=i;TextView q=label(quick[i],11,glow,true);q.setGravity(Gravity.CENTER);q.setBackground(rounded(panel,bg,13,alpha(accent,65)));q.setOnClickListener(v->{if(n==0)showScreen(2);else if(n==1)showScreen(0);else if(n==2)shareCurrent();else showScreen(3);});LinearLayout.LayoutParams qlp=new LinearLayout.LayoutParams(0,dp(54),1);if(i>0)qlp.leftMargin=dp(5);shortcuts.addView(q,qlp);}LinearLayout.LayoutParams slp=lp(-1,54);slp.topMargin=dp(12);content.addView(shortcuts,slp);
+        section("UP NEXT");buildTrackRows(tracks.subList(0,Math.min(5,tracks.size())));
+        handler.removeCallbacks(tick);handler.post(tick);
     }
-    private int alphaColor(int alpha,int color){return (alpha<<24)|(color&0x00FFFFFF);}
-    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
-    private GradientDrawable shape(int a,int b,int radius,int stroke){
-        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{a,b});
-        d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
+    void spacer(int w,LinearLayout row){View v=new View(this);row.addView(v,lp(w,1));}
+    TextView control(String s,boolean active,int size){TextView t=label(s,size==66?27:21,active?glow:Color.WHITE,true);t.setGravity(Gravity.CENTER);t.setBackground(rounded(active?accent:panel,bg,50,active?glow:alpha(accent,150)));return t;}
+    void refreshModeButtons(){if(shuffleBtn!=null){shuffleBtn.setTextColor(shuffle?glow:Color.WHITE);shuffleBtn.setBackground(rounded(shuffle?accent:panel,bg,50,alpha(glow,180)));}if(repeatBtn!=null){repeatBtn.setText(repeat==2?"↻¹":"↻");repeatBtn.setTextColor(repeat>0?glow:Color.WHITE);repeatBtn.setBackground(rounded(repeat>0?accent:panel,bg,50,alpha(glow,180)));}}
+    Runnable tick=new Runnable(){public void run(){if(screen==1&&current>=0&&playing){progress+=1;if(seek!=null&&progress<=seek.getMax())seek.setProgress(progress);if(timeNow!=null)timeNow.setText(duration(progress*1000L));}handler.postDelayed(this,1000);}};
+    void buildLibraryPage(boolean onlyFavorites){
+        TextView h=label(onlyFavorites?"علاقه‌مندی‌های من":"کتابخانه موسیقی",22,Color.WHITE,true);h.setPadding(0,dp(12),0,dp(8));content.addView(h);
+        TextView count=label((onlyFavorites?favorites.size():tracks.size())+" آهنگ",11,accent,false);content.addView(count);
+        ScrollView sc=new ScrollView(this);LinearLayout rows=vertical();rows.setPadding(0,dp(10),0,dp(18));ArrayList<Track> data=onlyFavorites?favorites:tracks;buildTrackRows(data,rows);sc.addView(rows);content.addView(sc,lp(-1,-2));
     }
-    private TextView text(String s,int size,int color,boolean bold){
-        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
-        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;
+    void buildTrackRows(List<Track> data){LinearLayout rows=vertical();buildTrackRows(data,rows);content.addView(rows);}
+    void buildTrackRows(List<Track> data,LinearLayout rows){
+        for(Track t:data){LinearLayout r=horizontal();r.setPadding(dp(10),dp(8),dp(8),dp(8));r.setBackground(rounded(alpha(panel,220),bg,13,alpha(accent,45)));
+            ImageView thumb=new ImageView(this);thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);thumb.setImageDrawable(getAlbumArt(t.album));thumb.setBackground(rounded(panel,palette[theme][2],9,alpha(accent,100)));r.addView(thumb,lp(48,48));
+            LinearLayout meta=vertical();meta.setPadding(dp(10),0,dp(4),0);TextView n=label(t.title,12,Color.WHITE,true);TextView ar=label(t.artist,10,0xFFABB8CB,false);n.setSingleLine(true);ar.setSingleLine(true);meta.addView(n);meta.addView(ar);r.addView(meta,new LinearLayout.LayoutParams(0,dp(48),1));
+            TextView fav=label(isFav(t)?"♥":"♡",22,isFav(t)?accent:0xFFCAD4E4,true);fav.setGravity(Gravity.CENTER);fav.setOnClickListener(v->{toggleFav(t);fav.setText(isFav(t)?"♥":"♡");fav.setTextColor(isFav(t)?accent:Color.WHITE);});r.addView(fav,lp(38,48));
+            TextView share=label("↗",19,glow,true);share.setGravity(Gravity.CENTER);share.setOnClickListener(v->shareTrack(t));r.addView(share,lp(34,48));
+            r.setOnClickListener(v->{int ix=tracks.indexOf(t);if(ix>=0)playTrack(ix);});LinearLayout.LayoutParams rp=lp(-1,66);rp.bottomMargin=dp(7);rows.addView(r,rp);
+        }
     }
-    private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
-    private View gap(int w){return new View(this);}
-    private void buildUi(){
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
-        root=col();root.setPadding(dp(18),dp(16),dp(18),dp(24));root.setBackground(shape(palettes[themeIndex][0],palettes[themeIndex][1],0,Color.TRANSPARENT));
-        scroll.addView(root);setContentView(scroll);
-
-        LinearLayout header=row();
-        TextView gem=text("◆",29,accent,true);header.addView(gem,lp(40,48));
-        LinearLayout brand=col();brand.addView(text("CRYSTAL PLAYER",20,white,true));brand.addView(text("YOUR SOUND. YOUR SPACE.",9,muted,true));
-        header.addView(brand,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView theme=text("✧  تم‌ها",12,accent,true);theme.setGravity(Gravity.CENTER);theme.setPadding(dp(12),dp(10),dp(12),dp(10));
-        theme.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],24,accent));theme.setOnClickListener(v->showThemes());header.addView(theme);
-        root.addView(header,lp(-1,54));
-
-        LinearLayout hero=col();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(16),dp(18),dp(16),dp(16));
-        hero.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],24,alphaColor(110,accent)));
-        TextView art=text(themeIndex==2?"♫":themeIndex==3?"❀":themeIndex==5?"✿":"◈",62,accent,true);art.setGravity(Gravity.CENTER);
-        art.setBackground(shape(palettes[themeIndex][1],palettes[themeIndex][2],100,alphaColor(130,accent)));hero.addView(art,lp(142,142));
-        TextView tagline=text(themeIndex==2?"GOLDEN SOUND EXPERIENCE":themeIndex==3?"NATURE SOUND EXPERIENCE":themeIndex==4?"BEYOND THE STARS":"IMMERSIVE CRYSTAL SOUND",12,white,true);
-        tagline.setGravity(Gravity.CENTER);tagline.setPadding(0,dp(16),0,dp(4));hero.addView(tagline);
-        TextView sub=text("صدای فراگیر • وضوح کریستالی • کنترل کامل",11,muted,false);hero.addView(sub);
-        LinearLayout.LayoutParams hp=lp(-1,230);hp.topMargin=dp(12);root.addView(hero,hp);
-
-        TextView playing=text("NOW PLAYING",11,accent,true);playing.setPadding(dp(2),dp(22),0,dp(8));root.addView(playing);
-        nowTitle=text("هنوز آهنگی انتخاب نشده",17,white,true);nowTitle.setGravity(Gravity.CENTER);
-        nowArtist=text("کتابخانه موسیقی شما",11,muted,false);nowArtist.setGravity(Gravity.CENTER);
-        root.addView(nowTitle,lp(-1,30));root.addView(nowArtist,lp(-1,24));
-        TextView progress=text("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",10,accent,false);progress.setGravity(Gravity.CENTER);root.addView(progress,lp(-1,22));
-
-        LinearLayout controls=row();controls.setGravity(Gravity.CENTER);controls.setPadding(0,dp(8),0,dp(8));
-        shuffleButton=smallTransport("⤨");shuffleButton.setOnClickListener(v->{shuffle=!shuffle;savePlaybackModes();sendPlaybackModes();refreshTransportButtons();});
-        Button prev=roundControl("Ⅱ◀");prev.setOnClickListener(v->playIndex(current<=0?0:current-1));
-        playButton=roundControl("▶");playButton.setTextSize(25);playButton.setBackground(shape(accent,palettes[themeIndex][4],36,accent));playButton.setOnClickListener(v->togglePlayback());
-        Button next=roundControl("▶Ⅱ");next.setOnClickListener(v->nextTrack());
-        repeatButton=smallTransport("↻");repeatButton.setOnClickListener(v->{repeatMode=(repeatMode+1)%3;savePlaybackModes();sendPlaybackModes();refreshTransportButtons();});
-        controls.addView(shuffleButton,lp(42,48));controls.addView(spaceView(8),lp(8,1));controls.addView(prev,lp(54,54));controls.addView(spaceView(8),lp(8,1));controls.addView(playButton,lp(66,62));controls.addView(spaceView(8),lp(8,1));controls.addView(next,lp(54,54));controls.addView(spaceView(8),lp(8,1));controls.addView(repeatButton,lp(42,48));root.addView(controls,lp(-1,70));
-
-        TextView fx=text("PRO AUDIO ENHANCEMENTS",11,accent,true);fx.setPadding(dp(2),dp(18),0,dp(9));root.addView(fx);
-        effectsRow=row();surroundButton=effectButton("3D SURROUND","فراگیر",0);speakersButton=effectButton("3D SPEAKERS","فضایی",1);trebleButton=effectButton("TREBLE BOOST","صدای زیر",2);
-        effectsRow.addView(surroundButton,new LinearLayout.LayoutParams(0,dp(76),1));effectsRow.addView(spaceView(7),lp(7,1));effectsRow.addView(speakersButton,new LinearLayout.LayoutParams(0,dp(76),1));effectsRow.addView(spaceView(7),lp(7,1));effectsRow.addView(trebleButton,new LinearLayout.LayoutParams(0,dp(76),1));root.addView(effectsRow,lp(-1,76));
-
-        TextView library=text("کتابخانه موسیقی",17,white,true);library.setPadding(dp(2),dp(22),0,dp(10));root.addView(library);
-        list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(alphaColor(45,accent)));list.setDividerHeight(dp(1));list.setBackground(shape(palettes[themeIndex][1],palettes[themeIndex][0],18,alphaColor(80,accent)));list.setPadding(dp(8),dp(5),dp(8),dp(5));list.setClipToOutline(true);
-        adapter=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,new ArrayList<String>()){
-            @Override public View getView(int pos,View cv,ViewGroup parent){
-                TextView t=(TextView)super.getView(pos,cv,parent);t.setTextColor(white);t.setTextSize(13);t.setPadding(dp(14),dp(14),dp(14),dp(14));t.setSingleLine(true);return t;
-            }
-        };
-        list.setAdapter(adapter);list.setOnItemClickListener((a,v,pos,id)->playIndex(pos));root.addView(list,lp(-1,320));
-        TextView footer=text("CRYSTAL PLAYER  •  PURE SOUND EXPERIENCE",9,muted,true);footer.setGravity(Gravity.CENTER);footer.setPadding(0,dp(20),0,0);root.addView(footer);
+    boolean isFav(Track t){return favoriteIds.contains((int)t.id);}
+    void toggleFav(Track t){if(isFav(t))favoriteIds.remove((Integer)(int)t.id);else favoriteIds.add((int)t.id);StringBuilder s=new StringBuilder();for(int id:favoriteIds){if(s.length()>0)s.append(",");s.append(id);}getSharedPreferences(PREF,0).edit().putString("favorites",s.toString()).apply();}
+    void buildSettingsPage(){
+        TextView h=label("تنظیمات",22,Color.WHITE,true);h.setPadding(0,dp(12),0,dp(16));content.addView(h);
+        settingRow("انتخاب ظاهر برنامه","۶ تم تصویری اختصاصی",()->showThemeDialog());
+        settingRow("3D Surround",surround?"روشن":"خاموش",()->{surround=!surround;saveEffects();showScreen(3);});
+        settingRow("3D Speakers",speakers?"روشن":"خاموش",()->{speakers=!speakers;saveEffects();showScreen(3);});
+        settingRow("Treble Boost",treble?"روشن":"خاموش",()->{treble=!treble;saveEffects();showScreen(3);});
+        settingRow("حالت تصادفی",shuffle?"روشن":"خاموش",()->{shuffle=!shuffle;saveModes();showScreen(3);});
+        settingRow("تکرار",repeat==0?"خاموش":repeat==1?"تکرار فهرست":"تکرار آهنگ",()->{repeat=(repeat+1)%3;saveModes();showScreen(3);});
+        settingRow("درباره Crystal Player","YOUR SOUND. YOUR SPACE.",()->new AlertDialog.Builder(this).setMessage("Crystal Player • Music experience").setPositiveButton("باشه",null).show());
     }
-    private View spaceView(int w){return new View(this);}
-    private Button roundControl(String s){Button b=new Button(this);b.setText(s);b.setTextColor(white);b.setTextSize(15);b.setAllCaps(false);b.setPadding(0,0,0,0);b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],40,alphaColor(100,accent)));return b;}
-    private TextView smallTransport(String s){TextView b=text(s,21,muted,true);b.setGravity(Gravity.CENTER);b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],30,alphaColor(75,accent)));return b;}
-    private Button effectButton(String title,String subtitle,int type){
-        Button b=new Button(this);b.setAllCaps(false);b.setText(title+"\n"+subtitle);b.setTextSize(10);b.setTextColor(muted);b.setPadding(dp(2),dp(4),dp(2),dp(4));b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],16,alphaColor(75,accent)));
-        b.setOnClickListener(v->{if(type==0)surround=!surround;else if(type==1)speakers=!speakers;else treble=!treble;sendEffects();refreshEffectButtons();});return b;
+    void settingRow(String a,String b,Runnable action){LinearLayout r=horizontal();r.setPadding(dp(14),dp(13),dp(14),dp(13));r.setBackground(rounded(panel,bg,15,alpha(accent,75)));LinearLayout c=vertical();c.addView(label(a,14,Color.WHITE,true));c.addView(label(b,10,0xFFABB8CB,false));r.addView(c,new LinearLayout.LayoutParams(0,-2,1));r.addView(label("›",24,accent,true));r.setOnClickListener(v->action.run());LinearLayout.LayoutParams p=lp(-1,65);p.bottomMargin=dp(8);content.addView(r,p);}
+    void showThemeDialog(){new AlertDialog.Builder(this).setTitle("انتخاب تم").setSingleChoiceItems(themeNames,theme,(d,w)->{theme=w;getSharedPreferences(PREF,0).edit().putInt("theme",theme).apply();d.dismiss();colors();showScreen(screen);}).setNegativeButton("بستن",null).show();}
+    void loadTracks(){
+        tracks.clear();String[] p={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.ALBUM_ID,MediaStore.Audio.Media.DURATION,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST};
+        try(Cursor c=getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,p,MediaStore.Audio.Media.IS_MUSIC+"!=0",null,MediaStore.Audio.Media.DATE_ADDED+" DESC")){
+            if(c!=null)while(c.moveToNext()){long id=c.getLong(0),al=c.getLong(1),du=c.getLong(2);tracks.add(new Track(id,al,du,Uri.withAppendedPath(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,""+id),c.getString(3),c.getString(4)));}
+        }catch(Exception e){}
+        favorites.clear();for(Track t:tracks)if(isFav(t))favorites.add(t);
+        if(screen==0)showScreen(0);else if(screen==2)showScreen(2);
     }
-    private void refreshEffectButtons(){
-        if(surroundButton==null)return;
-        setEffect(surroundButton,"3D SURROUND",surround);setEffect(speakersButton,"3D SPEAKERS",speakers);setEffect(trebleButton,"TREBLE BOOST",treble);
+    Drawable getAlbumArt(long album){try{Uri u=ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"),album);InputStream in=getContentResolver().openInputStream(u);if(in!=null){Drawable d=Drawable.createFromStream(in,null);in.close();return d;}}catch(Exception ignored){}return rounded(palette[theme][2],panel,12,alpha(accent,120));}
+    void playTrack(int i){if(i<0||i>=tracks.size())return;current=i;progress=0;playing=true;ArrayList<Uri> uris=new ArrayList<>();ArrayList<String> names=new ArrayList<>();for(Track t:tracks){uris.add(t.uri);names.add(t.title);}Intent in=new Intent(this,MusicPlayerService.class);in.setAction(MusicPlayerService.ACTION_PLAY);in.putParcelableArrayListExtra("playlist_uris",uris);in.putStringArrayListExtra("playlist_titles",names);in.putExtra("playlist_index",i);in.putExtra("surround",surround);in.putExtra("speakers",speakers);in.putExtra("treble",treble);in.putExtra("shuffle",shuffle);in.putExtra("repeat_mode",repeat);ContextCompat.startForegroundService(this,in);showScreen(1);}
+    void command(String action){Intent i=new Intent(this,MusicPlayerService.class);i.setAction(action);startService(i);}
+    void saveModes(){getSharedPreferences(PREF,0).edit().putBoolean("shuffle",shuffle).putInt("repeat_mode",repeat).apply();}
+    void sendModes(){Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_MODES);i.putExtra("shuffle",shuffle);i.putExtra("repeat_mode",repeat);try{startService(i);}catch(Exception e){}}
+    void saveEffects(){getSharedPreferences(PREF,0).edit().putBoolean("surround",surround).putBoolean("speakers",speakers).putBoolean("treble",treble).apply();sendEffects();}
+    void sendEffects(){Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_EFFECTS);i.putExtra("surround",surround);i.putExtra("speakers",speakers);i.putExtra("treble",treble);try{startService(i);}catch(Exception e){}}
+    void shareTrack(Track t){Intent i=new Intent(Intent.ACTION_SEND);i.setType("audio/*");i.putExtra(Intent.EXTRA_STREAM,t.uri);i.putExtra(Intent.EXTRA_TEXT,t.title+" - "+t.artist);startActivity(Intent.createChooser(i,"اشتراک‌گذاری آهنگ"));}
+    void shareCurrent(){if(current>=0&&current<tracks.size())shareTrack(tracks.get(current));}
+    String duration(long ms){long s=Math.max(0,ms/1000);return String.format(java.util.Locale.US,"%02d:%02d",s/60,s%60);}
+    @Override protected void onDestroy(){handler.removeCallbacks(tick);super.onDestroy();}
+    class ArtView extends View{
+        Paint p=new Paint(3);int style;ArtView(Context c,int s){super(c);style=s;}
+        protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w/2,cy=h*.43f;RadialGradient g=new RadialGradient(cx,cy,w*.58f,new int[]{alpha(glow,90),alpha(accent,40),Color.TRANSPARENT},null,Shader.TileMode.CLAMP);p.setShader(g);c.drawRect(0,0,w,h,p);p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.3f));p.setColor(alpha(glow,170));c.drawCircle(cx,cy,Math.min(w,h)*.35f,p);p.setStrokeWidth(dp(2));c.drawCircle(cx,cy,Math.min(w,h)*.38f,p);
+            if(style==0){for(int i=0;i<44;i++){float x=w*i/44f;float z=(float)(Math.abs(Math.sin(i*2.7))*h*.13+h*.025);c.drawLine(x,h*.73f-z,x,h*.73f+z,p);}}
+            else if(style==1||style==4){Random r=new Random(8);p.setStyle(Paint.Style.FILL);for(int i=0;i<65;i++){float x=r.nextFloat()*w,y=r.nextFloat()*h*.8f;p.setColor(alpha(glow,r.nextInt(180)+35));c.drawCircle(x,y,dp(r.nextFloat()*1.7f),p);}p.setStyle(Paint.Style.STROKE);}
+            else if(style==2){p.setStrokeWidth(dp(2));for(int i=0;i<5;i++){RectF oval=new RectF(cx-w*.48f+i*dp(8),cy-h*.12f-i*dp(6),cx+w*.48f-i*dp(8),cy+h*.12f+i*dp(6));c.drawOval(oval,p);}}
+            else if(style==3){p.setStyle(Paint.Style.FILL);p.setColor(alpha(accent,90));Path path=new Path();path.moveTo(0,h*.8f);path.lineTo(w*.22f,h*.48f);path.lineTo(w*.43f,h*.78f);path.lineTo(w*.62f,h*.45f);path.lineTo(w,h*.8f);path.lineTo(w,h);path.lineTo(0,h);path.close();c.drawPath(path,p);p.setStyle(Paint.Style.STROKE);}
+            else{p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));for(int i=0;i<8;i++){float rad=dp(20+i*10);c.drawCircle(cx,cy,rad,p);}}
+        }
     }
-    private void setEffect(Button b,String name,boolean on){b.setText(name+"\n"+(on?"روشن":"خاموش"));b.setTextColor(on?accent:muted);b.setBackground(shape(on?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],16,on?accent:alphaColor(75,accent)));}
-    private void refreshTransportButtons(){
-        if(shuffleButton==null)return;
-        shuffleButton.setTextColor(shuffle?accent:muted);shuffleButton.setBackground(shape(shuffle?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,shuffle?accent:alphaColor(75,accent)));
-        repeatButton.setText(repeatMode==2?"↻¹":"↻");repeatButton.setTextColor(repeatMode>0?accent:muted);repeatButton.setBackground(shape(repeatMode>0?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,repeatMode>0?accent:alphaColor(75,accent)));
-    }
-    private void showThemes(){
-        new AlertDialog.Builder(this).setTitle("انتخاب تم Crystal Player").setSingleChoiceItems(themeNames,themeIndex,(d,which)->{themeIndex=which;getSharedPreferences("crystal_audio",MODE_PRIVATE).edit().putInt("theme",themeIndex).apply();d.dismiss();applySystemColors();buildUi();if(adapter!=null){loadTracks();}refreshEffectButtons();refreshTransportButtons();}).setNegativeButton("بستن",null).show();
-    }
-    private void savePlaybackModes(){getSharedPreferences("crystal_audio",MODE_PRIVATE).edit().putBoolean("shuffle",shuffle).putInt("repeat_mode",repeatMode).apply();}
-    private void sendPlaybackModes(){Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_MODES);i.putExtra("shuffle",shuffle);i.putExtra("repeat_mode",repeatMode);try{startService(i);}catch(Exception ignored){}}
-    private void sendEffects(){
-        getSharedPreferences("crystal_audio",MODE_PRIVATE).edit().putBoolean("surround",surround).putBoolean("speakers",speakers).putBoolean("treble",treble).apply();
-        Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_EFFECTS);i.putExtra("surround",surround);i.putExtra("speakers",speakers);i.putExtra("treble",treble);try{startService(i);}catch(Exception ignored){}
-    }
-    private void loadTracks(){
-        tracks.clear();Uri collection=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-        String[] projection={MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST};
-        try(Cursor c=getContentResolver().query(collection,projection,MediaStore.Audio.Media.IS_MUSIC+"!=0",null,MediaStore.Audio.Media.DATE_ADDED+" DESC")){
-            if(c!=null)while(c.moveToNext()){long id=c.getLong(0);String title=c.getString(1),artist=c.getString(2);tracks.add(new Track(ContentUris.withAppendedId(collection,id),title==null?"Unknown":title,artist==null?"":artist));}
-        }catch(Exception e){Toast.makeText(this,"خواندن فایل‌های موسیقی ممکن نشد.",Toast.LENGTH_SHORT).show();}
-        adapter.clear();for(Track t:tracks)adapter.add("♫   "+t.title+(t.artist.isEmpty()?"":"   ·   "+t.artist));adapter.notifyDataSetChanged();
-        if(tracks.isEmpty()){nowTitle.setText("آهنگی در حافظه پیدا نشد");nowArtist.setText("فایل‌های موسیقی دستگاه");}
-    }
-    private void playIndex(int index){
-        if(index<0||index>=tracks.size())return;current=index;
-        ArrayList<Uri> uris=new ArrayList<>();ArrayList<String> names=new ArrayList<>();for(Track t:tracks){uris.add(t.uri);names.add(t.title);}
-        Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_PLAY);i.putParcelableArrayListExtra("playlist_uris",uris);i.putStringArrayListExtra("playlist_titles",names);
-        i.putExtra("playlist_index",index);i.putExtra("surround",surround);i.putExtra("speakers",speakers);i.putExtra("treble",treble);i.putExtra("shuffle",shuffle);i.putExtra("repeat_mode",repeatMode);
-        ContextCompat.startForegroundService(this,i);nowTitle.setText(tracks.get(index).title);nowArtist.setText(tracks.get(index).artist);playButton.setText("Ⅱ");
-    }
-    private void nextTrack(){if(tracks.isEmpty())return;if(shuffle){int n=tracks.size()==1?current:new Random().nextInt(tracks.size());while(tracks.size()>1&&n==current)n=new Random().nextInt(tracks.size());playIndex(n);}else playIndex(current<0?0:(current+1)%tracks.size());}
-    private void togglePlayback(){if(current<0){if(!tracks.isEmpty())playIndex(0);return;}Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_TOGGLE);startService(i);playButton.setText(playButton.getText().toString().equals("Ⅱ")?"▶":"Ⅱ");}
 }
