@@ -114,7 +114,8 @@ public class MainActivity extends Activity {
             c.restore();q.setShader(null);q.setStyle(Paint.Style.FILL);
         }
     }
-\n    void buildShell(){
+
+    void buildShell(){
         shell=vertical();GradientDrawable pageBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{bg,palette[theme][1],bg});shell.setBackground(pageBg);setContentView(shell);
         content=vertical();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.addView(content);
         shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
