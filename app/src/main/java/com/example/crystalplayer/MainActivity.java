@@ -20,7 +20,6 @@ import android.widget.*;
 import java.util.ArrayList;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.content.ContextCompat;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_AUDIO=41;
