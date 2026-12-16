@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Random;
 
 public class MusicPlayerService extends Service {
+    // Foreground playback engine for the redesigned Crystal Player interface.
     public static final String ACTION_PLAY="crystal.PLAY", ACTION_TOGGLE="crystal.TOGGLE",
         ACTION_NEXT="crystal.NEXT", ACTION_PREVIOUS="crystal.PREVIOUS",
         ACTION_EFFECTS="crystal.EFFECTS", ACTION_STOP="crystal.STOP", ACTION_MODES="crystal.MODES", ACTION_SEEK="crystal.SEEK";
