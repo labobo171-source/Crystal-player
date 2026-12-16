@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.*;
+import android.graphics.drawable.*;
 import android.net.Uri;
 import android.os.*;
 import android.provider.MediaStore;
@@ -93,7 +94,7 @@ public class MainActivity extends Activity {
     void buildPlayerPage(){
         FrameLayout hero=new FrameLayout(this);hero.setBackground(rounded(panel,palette[theme][2],25,alpha(accent,180)));hero.setClipToOutline(true);
         ArtView art=new ArtView(this,theme);hero.addView(art,new FrameLayout.LayoutParams(-1,-1));
-        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(rounded(bg,bg,100,alpha(glow,180)));FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(dp(176),dp(176),Gravity.TOP|Gravity.CENTER_HORIZONTAL);cp.topMargin=dp(18);hero.addView(cover,cp);
+        cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setBackground(rounded(bg,bg,100,alpha(glow,180)));cover.setImageDrawable(current>=0&&current<tracks.size()?getAlbumArt(tracks.get(current).album):rounded(palette[theme][2],panel,100,alpha(accent,180)));FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(dp(176),dp(176),Gravity.TOP|Gravity.CENTER_HORIZONTAL);cp.topMargin=dp(18);hero.addView(cover,cp);
         LinearLayout info=vertical();info.setGravity(Gravity.CENTER);TextView tagline=label("IMMERSIVE CRYSTAL SOUND",11,glow,true);tagline.setGravity(Gravity.CENTER);TextView sub=label("صدای فراگیر • وضوح کریستالی",10,0xFFB8C6D9,false);sub.setGravity(Gravity.CENTER);
         info.addView(tagline);info.addView(sub);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM);ip.bottomMargin=dp(7);hero.addView(info,ip);
         LinearLayout.LayoutParams hp=lp(-1,252);hp.topMargin=dp(5);content.addView(hero,hp);
