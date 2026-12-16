@@ -148,6 +148,7 @@ public class MainActivity extends Activity {
         LinearLayout info=vertical();info.setGravity(Gravity.CENTER);TextView tagline=label("IMMERSIVE CRYSTAL SOUND",11,glow,true);tagline.setGravity(Gravity.CENTER);TextView sub=label("صدای فراگیر • وضوح کریستالی",10,0xFFB8C6D9,false);sub.setGravity(Gravity.CENTER);
         info.addView(tagline);info.addView(sub);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM);ip.bottomMargin=dp(7);hero.addView(info,ip);
         LinearLayout.LayoutParams hp=lp(-1,252);hp.topMargin=dp(5);content.addView(hero,hp);
+        buildThemeGallery();
         section("NOW PLAYING");
         title=label(current>=0&&current<tracks.size()?tracks.get(current).title:"هنوز آهنگی انتخاب نشده",18,Color.WHITE,true);title.setGravity(Gravity.CENTER);content.addView(title,lp(-1,34));
         artist=label(current>=0&&current<tracks.size()?tracks.get(current).artist:"کتابخانه موسیقی شما",12,0xFFB5C2D7,false);artist.setGravity(Gravity.CENTER);content.addView(artist,lp(-1,25));
@@ -167,6 +168,48 @@ public class MainActivity extends Activity {
         section("UP NEXT");buildTrackRows(tracks.subList(0,Math.min(5,tracks.size())));
         handler.removeCallbacks(tick);handler.post(tick);
     }
+
+    void buildThemeGallery(){
+        section("CHOOSE YOUR CRYSTAL THEME");
+        HorizontalScrollView strip=new HorizontalScrollView(this);
+        strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=horizontal();
+        row.setPadding(dp(2),dp(2),dp(8),dp(5));
+        for(int i=0;i<themeNames.length;i++){
+            final int choice=i;
+            LinearLayout card=vertical();
+            card.setGravity(Gravity.CENTER);
+            card.setPadding(dp(5),dp(5),dp(5),dp(5));
+            card.setBackground(rounded(alpha(palette[i][1],245),palette[i][0],15,alpha(palette[i][3],i==theme?230:105)));
+            FrameLayout preview=new FrameLayout(this);
+            preview.setBackground(rounded(palette[i][0],palette[i][2],10,alpha(palette[i][4],130)));
+            preview.setClipToOutline(true);
+            preview.addView(new ArtView(this,i),new FrameLayout.LayoutParams(-1,-1));
+            card.addView(preview,lp(104,57));
+            TextView name=label(themeNames[i],10,i==theme?palette[i][4]:Color.WHITE,true);
+            name.setGravity(Gravity.CENTER);
+            card.addView(name,lp(108,24));
+            TextView state=label(i==theme?"✓ انتخاب‌شده":"انتخاب تم",8,palette[i][4],i==theme);
+            state.setGravity(Gravity.CENTER);
+            card.addView(state,lp(108,17));
+            LinearLayout.LayoutParams cp=lp(118,105);
+            cp.rightMargin=dp(7);
+            row.addView(card,cp);
+            card.setOnClickListener(v->{
+                if(theme!=choice){
+                    theme=choice;
+                    getSharedPreferences(PREF,0).edit().putInt("theme",theme).apply();
+                    colors();
+                    showScreen(1);
+                }
+            });
+        }
+        strip.addView(row);
+        LinearLayout.LayoutParams sp=lp(-1,112);
+        sp.bottomMargin=dp(2);
+        content.addView(strip,sp);
+    }
+
     void spacer(int w,LinearLayout row){View v=new View(this);row.addView(v,lp(w,1));}
     TextView control(String s,boolean active,int size){return new ProIcon(this,s,size,active);}
     void refreshModeButtons(){if(shuffleBtn!=null){((ProIcon)shuffleBtn).setActive(shuffle);}if(repeatBtn!=null){((ProIcon)repeatBtn).setIconName(repeat==2?"repeatone":"repeat");((ProIcon)repeatBtn).setActive(repeat>0);}}
