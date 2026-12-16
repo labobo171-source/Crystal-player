@@ -170,13 +170,39 @@ public class MainActivity extends Activity {
     String duration(long ms){long s=Math.max(0,ms/1000);return String.format(java.util.Locale.US,"%02d:%02d",s/60,s%60);}
     @Override protected void onDestroy(){handler.removeCallbacks(tick);super.onDestroy();}
     class ArtView extends View{
-        Paint p=new Paint(3);int style;ArtView(Context c,int s){super(c);style=s;}
-        protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w/2,cy=h*.43f;RadialGradient g=new RadialGradient(cx,cy,w*.58f,new int[]{alpha(glow,90),alpha(accent,40),Color.TRANSPARENT},null,Shader.TileMode.CLAMP);p.setShader(g);c.drawRect(0,0,w,h,p);p.setShader(null);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.3f));p.setColor(alpha(glow,170));c.drawCircle(cx,cy,Math.min(w,h)*.35f,p);p.setStrokeWidth(dp(2));c.drawCircle(cx,cy,Math.min(w,h)*.38f,p);
-            if(style==0){for(int i=0;i<44;i++){float x=w*i/44f;float z=(float)(Math.abs(Math.sin(i*2.7))*h*.13+h*.025);c.drawLine(x,h*.73f-z,x,h*.73f+z,p);}}
-            else if(style==1||style==4){Random r=new Random(8);p.setStyle(Paint.Style.FILL);for(int i=0;i<65;i++){float x=r.nextFloat()*w,y=r.nextFloat()*h*.8f;p.setColor(alpha(glow,r.nextInt(180)+35));c.drawCircle(x,y,dp(r.nextFloat()*1.7f),p);}p.setStyle(Paint.Style.STROKE);}
-            else if(style==2){p.setStrokeWidth(dp(2));for(int i=0;i<5;i++){RectF oval=new RectF(cx-w*.48f+i*dp(8),cy-h*.12f-i*dp(6),cx+w*.48f-i*dp(8),cy+h*.12f+i*dp(6));c.drawOval(oval,p);}}
-            else if(style==3){p.setStyle(Paint.Style.FILL);p.setColor(alpha(accent,90));Path path=new Path();path.moveTo(0,h*.8f);path.lineTo(w*.22f,h*.48f);path.lineTo(w*.43f,h*.78f);path.lineTo(w*.62f,h*.45f);path.lineTo(w,h*.8f);path.lineTo(w,h);path.lineTo(0,h);path.close();c.drawPath(path,p);p.setStyle(Paint.Style.STROKE);}
-            else{p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));for(int i=0;i<8;i++){float rad=dp(20+i*10);c.drawCircle(cx,cy,rad,p);}}
+        Paint p=new Paint(3);int style;
+        ArtView(Context c,int s){super(c);style=s;}
+        void color(int value){p.setColor(value);p.setShader(null);}
+        protected void onDraw(Canvas c){
+            super.onDraw(c);
+            float w=getWidth(),h=getHeight(),cx=w/2,cy=h*.43f;
+            int a=accent,l=glow;
+            RadialGradient halo=new RadialGradient(cx,cy,w*.72f,new int[]{alpha(l,115),alpha(a,48),Color.TRANSPARENT},null,Shader.TileMode.CLAMP);
+            p.setShader(halo);c.drawRect(0,0,w,h,p);p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+            if(style==0){
+                for(int k=0;k<7;k++){p.setStrokeWidth(dp(1.2f+k*.16f));p.setColor(alpha(k%2==0?l:a,100-k*8));Path wave=new Path();for(int x=0;x<=w;x+=dp(5)){float y=(float)(h*.69+Math.sin(x*.018+k*.72)*dp(12+k*3)+Math.sin(x*.039+k)*dp(5));if(x==0)wave.moveTo(x,y);else wave.lineTo(x,y);}c.drawPath(wave,p);}
+                p.setStyle(Paint.Style.FILL);for(int i=0;i<58;i++){float x=(i*73%Math.max(1,(int)w)),y=(i*47%Math.max(1,(int)(h*.8f)));p.setColor(alpha(l,70+(i*19)%150));c.drawCircle(x,y,dp(1+(i%3)*.45f),p);}
+            }else if(style==1){
+                p.setStrokeWidth(dp(1.4f));for(int i=0;i<9;i++){float r=dp(18+i*13);p.setColor(alpha(i%2==0?l:a,150-i*9));c.drawCircle(cx,cy,r,p);}
+                p.setStyle(Paint.Style.FILL);for(int i=0;i<18;i++){float x=cx+(float)Math.cos(i*2.4)*dp(28+i%4*22),y=cy+(float)Math.sin(i*2.4)*dp(22+i%5*15);p.setColor(alpha(l,110));c.drawCircle(x,y,dp(2+i%3),p);}
+            }else if(style==2){
+                for(int i=0;i<9;i++){p.setStrokeWidth(dp(2));p.setColor(alpha(i%2==0?l:a,150-i*10));RectF r=new RectF(cx-w*.48f+i*dp(8),cy-h*.13f-i*dp(7),cx+w*.48f-i*dp(8),cy+h*.13f+i*dp(7));c.drawOval(r,p);}
+                p.setStyle(Paint.Style.FILL);for(int i=0;i<70;i++){float x=(i*97%Math.max(1,(int)w)),y=(i*61%Math.max(1,(int)h));p.setColor(alpha(l,35+(i*13)%130));c.drawCircle(x,y,dp(1+(i%3)),p);}
+            }else if(style==3){
+                p.setStyle(Paint.Style.FILL);p.setColor(alpha(a,105));Path hill=new Path();hill.moveTo(0,h*.78f);hill.cubicTo(w*.2f,h*.34f,w*.34f,h*.85f,w*.52f,h*.58f);hill.cubicTo(w*.7f,h*.28f,w*.82f,h*.62f,w,h*.4f);hill.lineTo(w,h);hill.lineTo(0,h);hill.close();c.drawPath(hill,p);
+                p.setColor(alpha(l,75));Path river=new Path();river.moveTo(w*.43f,h);river.cubicTo(w*.58f,h*.83f,w*.38f,h*.75f,w*.58f,h*.56f);river.cubicTo(w*.7f,h*.42f,w*.67f,h*.35f,w*.72f,h*.25f);river.cubicTo(w*.55f,h*.56f,w*.62f,h*.7f,w*.49f,h);river.close();c.drawPath(river,p);
+                p.setStrokeWidth(dp(2));p.setStyle(Paint.Style.STROKE);for(int i=0;i<8;i++){float x=w*(.08f+i*.12f);p.setColor(alpha(l,90));c.drawLine(x,h*.25f,x+dp(8),h*.12f,p);}
+            }else if(style==4){
+                p.setStyle(Paint.Style.FILL);Random r=new Random(19);for(int i=0;i<110;i++){float x=r.nextFloat()*w,y=r.nextFloat()*h*.9f;p.setColor(alpha(i%4==0?l:a,65+r.nextInt(160)));c.drawCircle(x,y,dp(.8f+r.nextFloat()*1.8f),p);}
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));for(int i=0;i<5;i++){p.setColor(alpha(l,115-i*12));c.drawOval(new RectF(cx-w*.42f+i*dp(9),cy-h*.16f-i*dp(7),cx+w*.42f-i*dp(9),cy+h*.16f+i*dp(7)),p);}
+            }else{
+                p.setStyle(Paint.Style.STROKE);for(int i=0;i<6;i++){p.setStrokeWidth(dp(2));p.setColor(alpha(i%2==0?l:a,145-i*13));Path petal=new Path();petal.moveTo(cx,cy);petal.cubicTo(cx-dp(56+i*5),cy-dp(52+i*7),cx-dp(12),cy-dp(92+i*8),cx,cy);petal.cubicTo(cx+dp(12),cy-dp(92+i*8),cx+dp(56+i*5),cy-dp(52+i*7),cx,cy);c.save();c.rotate(i*60,cx,cy);c.drawPath(petal,p);c.restore();}
+                p.setStyle(Paint.Style.FILL);p.setColor(alpha(l,130));c.drawCircle(cx,cy,dp(8),p);
+                p.setColor(alpha(a,90));for(int i=0;i<42;i++){float x=(i*83%Math.max(1,(int)w)),y=(i*59%Math.max(1,(int)h));c.drawCircle(x,y,dp(1+i%2),p);}
+            }
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.2f));p.setColor(alpha(l,170));c.drawCircle(cx,cy,Math.min(w,h)*.36f,p);p.setColor(alpha(a,110));c.drawCircle(cx,cy,Math.min(w,h)*.40f,p);
+            p.setStyle(Paint.Style.FILL);
         }
     }
 }
