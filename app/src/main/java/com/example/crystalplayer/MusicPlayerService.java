@@ -76,9 +76,10 @@ public class MusicPlayerService extends Service {
             player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);player.setDataSource(this,uri);
             player.setOnPreparedListener(mp->{try{if(player==mp){activeAudioSessionId=mp.getAudioSessionId();mp.start();applyEffects();updateNotification();}}catch(RuntimeException e){reportPlaybackError("پخش آهنگ آغاز نشد: "+e.getMessage());stopPlayback();}});
             player.setOnCompletionListener(mp->{if(player!=mp)return;try{if(repeatMode==2){playCurrent();return;}int n=nextIndex();if(n>=0){index=n;playCurrent();}else stopPlayback();}catch(RuntimeException e){stopPlayback();}});
-            player.setOnErrorListener((mp,what,extra)->{if(player==mp)stopPlayback();return true;});player.prepareAsync();
-        }catch(Exception e){stopPlayback();}
+            player.setOnErrorListener((mp,what,extra)->{if(player==mp){reportPlaybackError("خطای پخش رسانه (کد "+what+"، جزئیات "+extra+")");stopPlayback();}return true;});player.prepareAsync();
+        }catch(Exception e){reportPlaybackError("خطا در آماده‌سازی آهنگ: "+e.getMessage());stopPlayback();}
     }
+    private void reportPlaybackError(String message){lastPlaybackError=message==null?"خطای ناشناخته در پخش":message;}
     private void skip(int step){
         if(playlist.isEmpty())return;
         if(step<0)index=Math.max(0,index-1);
