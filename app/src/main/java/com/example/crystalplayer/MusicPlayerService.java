@@ -29,6 +29,7 @@ public class MusicPlayerService extends Service {
     @Override public void onCreate(){super.onCreate();effects=new AudioEffectsManager();createChannel();}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(intent==null)return START_NOT_STICKY;
+        try {
         String action=intent.getAction();
         if(ACTION_PLAY.equals(action)){
             ArrayList<Uri> u=intent.getParcelableArrayListExtra("playlist_uris");
@@ -47,6 +48,10 @@ public class MusicPlayerService extends Service {
             shuffle=intent.getBooleanExtra("shuffle",shuffle);repeatMode=intent.getIntExtra("repeat_mode",repeatMode);
         }else if(ACTION_SEEK.equals(action)){if(player!=null){try{player.seekTo(intent.getIntExtra("position",0));}catch(Exception ignored){}}}else if(ACTION_STOP.equals(action)){stopPlayback();}
         return START_STICKY;
+        } catch (RuntimeException e) {
+            stopPlayback();
+            return START_NOT_STICKY;
+        }
     }
     private int nextIndex(){
         if(playlist.isEmpty())return -1;
@@ -60,12 +65,9 @@ public class MusicPlayerService extends Service {
         try{
             player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
             player.setWakeMode(this,PowerManager.PARTIAL_WAKE_LOCK);player.setDataSource(this,uri);
-            player.setOnPreparedListener(mp->{mp.start();applyEffects();updateNotification();});
-            player.setOnCompletionListener(mp->{
-                if(repeatMode==2){playCurrent();return;}
-                int n=nextIndex();if(n>=0){index=n;playCurrent();}else stopPlayback();
-            });
-            player.setOnErrorListener((mp,what,extra)->{stopPlayback();return true;});player.prepareAsync();
+            player.setOnPreparedListener(mp->{try{if(player==mp){mp.start();applyEffects();updateNotification();}}catch(RuntimeException e){stopPlayback();}});
+            player.setOnCompletionListener(mp->{if(player!=mp)return;try{if(repeatMode==2){playCurrent();return;}int n=nextIndex();if(n>=0){index=n;playCurrent();}else stopPlayback();}catch(RuntimeException e){stopPlayback();}});
+            player.setOnErrorListener((mp,what,extra)->{if(player==mp)stopPlayback();return true;});player.prepareAsync();
         }catch(Exception e){stopPlayback();}
     }
     private void skip(int step){
@@ -95,7 +97,7 @@ public class MusicPlayerService extends Service {
     }
     private void updateNotification(){boolean playing=player!=null&&player.isPlaying();((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(NOTIFICATION_ID,buildNotification(playing));}
     private void stopPlayback(){releasePlayer();stopForeground(true);stopSelf();}
-    private void releasePlayer(){if(player!=null){try{player.setOnCompletionListener(null);player.stop();}catch(Exception ignored){}try{player.release();}catch(Exception ignored){}player=null;}if(effects!=null)effects.release();}
+    private void releasePlayer(){MediaPlayer old=player;player=null;if(old!=null){try{old.setOnPreparedListener(null);old.setOnCompletionListener(null);old.setOnErrorListener(null);}catch(RuntimeException ignored){}try{old.reset();}catch(RuntimeException ignored){}try{old.release();}catch(RuntimeException ignored){}}if(effects!=null)try{effects.release();}catch(RuntimeException ignored){}}
     @Override public void onDestroy(){releasePlayer();super.onDestroy();}
     @Override public IBinder onBind(Intent intent){return null;}
 }
