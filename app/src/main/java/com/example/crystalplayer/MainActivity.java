@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
         if(r==REQUEST_AUDIO&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)loadTracks();
         else Toast.makeText(this,"برای نمایش آهنگ‌ها اجازه دسترسی به فایل‌های صوتی لازم است.",Toast.LENGTH_LONG).show();
     }
+    private int alphaColor(int alpha,int color){return (alpha<<24)|(color&0x00FFFFFF);}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable shape(int a,int b,int radius,int stroke){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{a,b});
@@ -102,9 +103,9 @@ public class MainActivity extends Activity {
         root.addView(header,lp(-1,54));
 
         LinearLayout hero=col();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(16),dp(18),dp(16),dp(16));
-        hero.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],24,Color.argb(110,accent)));
+        hero.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],24,alphaColor(110,accent)));
         TextView art=text(themeIndex==2?"♫":themeIndex==3?"❀":themeIndex==5?"✿":"◈",62,accent,true);art.setGravity(Gravity.CENTER);
-        art.setBackground(shape(palettes[themeIndex][1],palettes[themeIndex][2],100,Color.argb(130,accent)));hero.addView(art,lp(142,142));
+        art.setBackground(shape(palettes[themeIndex][1],palettes[themeIndex][2],100,alphaColor(130,accent)));hero.addView(art,lp(142,142));
         TextView tagline=text(themeIndex==2?"GOLDEN SOUND EXPERIENCE":themeIndex==3?"NATURE SOUND EXPERIENCE":themeIndex==4?"BEYOND THE STARS":"IMMERSIVE CRYSTAL SOUND",12,white,true);
         tagline.setGravity(Gravity.CENTER);tagline.setPadding(0,dp(16),0,dp(4));hero.addView(tagline);
         TextView sub=text("صدای فراگیر • وضوح کریستالی • کنترل کامل",11,muted,false);hero.addView(sub);
@@ -129,7 +130,7 @@ public class MainActivity extends Activity {
         effectsRow.addView(surroundButton,new LinearLayout.LayoutParams(0,dp(76),1));effectsRow.addView(spaceView(7),lp(7,1));effectsRow.addView(speakersButton,new LinearLayout.LayoutParams(0,dp(76),1));effectsRow.addView(spaceView(7),lp(7,1));effectsRow.addView(trebleButton,new LinearLayout.LayoutParams(0,dp(76),1));root.addView(effectsRow,lp(-1,76));
 
         TextView library=text("کتابخانه موسیقی",17,white,true);library.setPadding(dp(2),dp(22),0,dp(10));root.addView(library);
-        list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(Color.argb(45,accent)));list.setDividerHeight(dp(1));list.setBackground(shape(palettes[themeIndex][1],palettes[themeIndex][0],18,Color.argb(80,accent)));list.setPadding(dp(8),dp(5),dp(8),dp(5));list.setClipToOutline(true);
+        list=new ListView(this);list.setDivider(new android.graphics.drawable.ColorDrawable(alphaColor(45,accent)));list.setDividerHeight(dp(1));list.setBackground(shape(palettes[themeIndex][1],palettes[themeIndex][0],18,alphaColor(80,accent)));list.setPadding(dp(8),dp(5),dp(8),dp(5));list.setClipToOutline(true);
         adapter=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,new ArrayList<String>()){
             @Override public View getView(int pos,View cv,ViewGroup parent){
                 TextView t=(TextView)super.getView(pos,cv,parent);t.setTextColor(white);t.setTextSize(13);t.setPadding(dp(14),dp(14),dp(14),dp(14));t.setSingleLine(true);return t;
@@ -139,21 +140,21 @@ public class MainActivity extends Activity {
         TextView footer=text("CRYSTAL PLAYER  •  PURE SOUND EXPERIENCE",9,muted,true);footer.setGravity(Gravity.CENTER);footer.setPadding(0,dp(20),0,0);root.addView(footer);
     }
     private View spaceView(int w){return new View(this);}
-    private Button roundControl(String s){Button b=new Button(this);b.setText(s);b.setTextColor(white);b.setTextSize(15);b.setAllCaps(false);b.setPadding(0,0,0,0);b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],40,Color.argb(100,accent)));return b;}
-    private TextView smallTransport(String s){TextView b=text(s,21,muted,true);b.setGravity(Gravity.CENTER);b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],30,Color.argb(75,accent)));return b;}
+    private Button roundControl(String s){Button b=new Button(this);b.setText(s);b.setTextColor(white);b.setTextSize(15);b.setAllCaps(false);b.setPadding(0,0,0,0);b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],40,alphaColor(100,accent)));return b;}
+    private TextView smallTransport(String s){TextView b=text(s,21,muted,true);b.setGravity(Gravity.CENTER);b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],30,alphaColor(75,accent)));return b;}
     private Button effectButton(String title,String subtitle,int type){
-        Button b=new Button(this);b.setAllCaps(false);b.setText(title+"\n"+subtitle);b.setTextSize(10);b.setTextColor(muted);b.setPadding(dp(2),dp(4),dp(2),dp(4));b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],16,Color.argb(75,accent)));
+        Button b=new Button(this);b.setAllCaps(false);b.setText(title+"\n"+subtitle);b.setTextSize(10);b.setTextColor(muted);b.setPadding(dp(2),dp(4),dp(2),dp(4));b.setBackground(shape(palettes[themeIndex][2],palettes[themeIndex][1],16,alphaColor(75,accent)));
         b.setOnClickListener(v->{if(type==0)surround=!surround;else if(type==1)speakers=!speakers;else treble=!treble;sendEffects();refreshEffectButtons();});return b;
     }
     private void refreshEffectButtons(){
         if(surroundButton==null)return;
         setEffect(surroundButton,"3D SURROUND",surround);setEffect(speakersButton,"3D SPEAKERS",speakers);setEffect(trebleButton,"TREBLE BOOST",treble);
     }
-    private void setEffect(Button b,String name,boolean on){b.setText(name+"\n"+(on?"روشن":"خاموش"));b.setTextColor(on?accent:muted);b.setBackground(shape(on?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],16,on?accent:Color.argb(75,accent)));}
+    private void setEffect(Button b,String name,boolean on){b.setText(name+"\n"+(on?"روشن":"خاموش"));b.setTextColor(on?accent:muted);b.setBackground(shape(on?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],16,on?accent:alphaColor(75,accent)));}
     private void refreshTransportButtons(){
         if(shuffleButton==null)return;
-        shuffleButton.setTextColor(shuffle?accent:muted);shuffleButton.setBackground(shape(shuffle?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,shuffle?accent:Color.argb(75,accent)));
-        repeatButton.setText(repeatMode==2?"↻¹":"↻");repeatButton.setTextColor(repeatMode>0?accent:muted);repeatButton.setBackground(shape(repeatMode>0?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,repeatMode>0?accent:Color.argb(75,accent)));
+        shuffleButton.setTextColor(shuffle?accent:muted);shuffleButton.setBackground(shape(shuffle?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,shuffle?accent:alphaColor(75,accent)));
+        repeatButton.setText(repeatMode==2?"↻¹":"↻");repeatButton.setTextColor(repeatMode>0?accent:muted);repeatButton.setBackground(shape(repeatMode>0?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,repeatMode>0?accent:alphaColor(75,accent)));
     }
     private void showThemes(){
         new AlertDialog.Builder(this).setTitle("انتخاب تم Crystal Player").setSingleChoiceItems(themeNames,themeIndex,(d,which)->{themeIndex=which;getSharedPreferences("crystal_audio",MODE_PRIVATE).edit().putInt("theme",themeIndex).apply();d.dismiss();applySystemColors();buildUi();if(adapter!=null){loadTracks();}refreshEffectButtons();refreshTransportButtons();}).setNegativeButton("بستن",null).show();
