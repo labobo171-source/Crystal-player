@@ -73,48 +73,48 @@ public class MainActivity extends Activity {
 
     TextView iconView(String name,int size,boolean active){return new ProIcon(this,name,size,active);}
     class ProIcon extends TextView{
-        String name; int iconSize; boolean active;
-        Paint q=new Paint(Paint.ANTI_ALIAS_FLAG);
-        ProIcon(Context c,String n,int z,boolean a){super(c);name=n;iconSize=z;active=a;setGravity(Gravity.CENTER);setTextColor(Color.TRANSPARENT);setBackgroundColor(Color.TRANSPARENT);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
-        void setIconName(String n){name=n;invalidate();}
-        void setActive(boolean a){active=a;invalidate();}
-        void stroke(Canvas c,int color,float w){q.setShader(null);q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(w);q.setStrokeCap(Paint.Cap.ROUND);q.setStrokeJoin(Paint.Join.ROUND);q.setColor(color);}
-        void line(Canvas c,float x,float y,float X,float Y){c.drawLine(x,y,X,Y,q);}
+        String name; int iconSize; boolean active; Paint q=new Paint(Paint.ANTI_ALIAS_FLAG);
+        ProIcon(Context c,String n,int z,boolean on){super(c);name=n;iconSize=z;active=on;setGravity(Gravity.CENTER);setTextColor(Color.TRANSPARENT);setBackgroundColor(Color.TRANSPARENT);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        void setIconName(String n){name=n;invalidate();} void setActive(boolean on){active=on;invalidate();}
+        void ring(Canvas c,float x,float y,float r,int color,float width){q.setShader(null);q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(width);q.setColor(color);c.drawCircle(x,y,r,q);}
+        void ln(Canvas c,float x,float y,float X,float Y){c.drawLine(x,y,X,Y,q);}
         void path(Canvas c,float... xy){Path p=new Path();p.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)p.lineTo(xy[i],xy[i+1]);c.drawPath(p,q);}
         @Override protected void onDraw(Canvas c){
-            float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)*.43f;
-            int edge=active?glow:accent, core=active?accent:panel;
-            q.setStyle(Paint.Style.FILL);q.setShader(new RadialGradient(cx-r*.25f,cy-r*.35f,r*1.65f,new int[]{alpha(glow,active?210:95),core,bg},null,Shader.TileMode.CLAMP));c.drawCircle(cx,cy,r,q);q.setShader(null);
-            stroke(c,alpha(edge,230),Math.max(dp(1.2f),r*.055f));c.drawCircle(cx,cy,r,q);
-            stroke(c,alpha(Color.WHITE,active?170:85),Math.max(1,dp(1)));c.drawCircle(cx,cy,r*.83f,q);
-            stroke(c,alpha(edge,active?100:55),Math.max(1,dp(2)));c.drawCircle(cx,cy,r*1.08f,q);
-            c.save();c.translate(cx,cy);float u=r*.48f;c.scale(u/24f,u/24f);stroke(c,Color.WHITE,3.8f);
+            float w=getWidth(),h=getHeight(),x=w/2f,y=h/2f,r=Math.min(w,h)*.405f;int edge=active?glow:accent;
+            q.setStyle(Paint.Style.FILL);q.setShader(new RadialGradient(x,y,r*1.5f,new int[]{alpha(edge,active?115:65),alpha(edge,active?38:20),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));c.drawCircle(x,y,r*1.5f,q);q.setShader(null);
+            q.setShader(new LinearGradient(x-r,y-r,x+r,y+r,new int[]{alpha(Color.WHITE,active?230:145),alpha(edge,active?245:190),alpha(palette[theme][2],255),alpha(bg,255)},null,Shader.TileMode.CLAMP));c.drawCircle(x,y,r,q);q.setShader(null);
+            ring(c,x,y,r,alpha(edge,245),Math.max(dp(1.8f),r*.075f));ring(c,x,y,r*.91f,alpha(Color.WHITE,active?205:130),Math.max(dp(1),r*.027f));
+            q.setStyle(Paint.Style.FILL);q.setShader(new RadialGradient(x-r*.28f,y-r*.38f,r*1.45f,new int[]{alpha(active?glow:accent,active?250:190),alpha(palette[theme][2],245),alpha(bg,255)},null,Shader.TileMode.CLAMP));c.drawCircle(x,y,r*.82f,q);q.setShader(null);
+            ring(c,x,y,r*.82f,alpha(edge,active?255:195),Math.max(dp(1.2f),r*.045f));
+            q.setStyle(Paint.Style.STROKE);q.setStrokeCap(Paint.Cap.ROUND);q.setStrokeWidth(Math.max(dp(1.2f),r*.055f));q.setShader(new LinearGradient(x-r*.65f,y-r*.8f,x+r*.65f,y+r*.8f,new int[]{alpha(Color.WHITE,active?235:155),alpha(edge,115),alpha(Color.WHITE,35)},null,Shader.TileMode.CLAMP));c.drawArc(x-r*.76f,y-r*.76f,x+r*.76f,y+r*.76f,205,130,false,q);q.setShader(null);
+            q.setStyle(Paint.Style.FILL);q.setShader(new LinearGradient(x,y-r*.8f,x,y+r*.85f,new int[]{alpha(Color.WHITE,active?100:48),Color.TRANSPARENT,alpha(edge,active?65:30)},null,Shader.TileMode.CLAMP));c.drawCircle(x,y,r*.73f,q);q.setShader(null);
+            c.save();c.translate(x,y);float s=(name.equals("play")||name.equals("pause"))?r*.66f/24f:r*.57f/24f;c.scale(s,s);
+            q.setShader(null);q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(3.8f);q.setStrokeCap(Paint.Cap.ROUND);q.setStrokeJoin(Paint.Join.ROUND);q.setColor(Color.WHITE);
             switch(name){
-                case "play": q.setStyle(Paint.Style.FILL);path(c,-7,-13,14,0,-7,13,-7,-13);break;
-                case "pause": line(c,-7,-12,-7,12);line(c,7,-12,7,12);break;
-                case "previous": line(c,-11,-12,-11,12);path(c,10,-12,-5,0,10,12);break;
-                case "next": line(c,11,-12,11,12);path(c,-10,-12,5,0,-10,12);break;
-                case "shuffle": path(c,-13,-9,-7,-9,8,9,13,9);path(c,7,4,13,9,7,14);path(c,-13,9,-7,9,-1,3);path(c,7,-14,13,-9,7,-4);break;
-                case "repeat": path(c,10,-5,10,-11,4,-11);path(c,4,-11,-10,-11,-10,-3);path(c,-10,5,-10,11,-4,11);path(c,-4,11,10,11,10,3);path(c,5,-1,10,-5,14,-1);path(c,-5,1,-10,5,-14,1);break;
-                case "repeatone": path(c,10,-5,10,-11,4,-11);path(c,4,-11,-10,-11,-10,-3);path(c,-10,5,-10,11,-4,11);path(c,-4,11,10,11,10,3);line(c,0,-5,0,5);line(c,-3,-2,0,-5);line(c,0,-5,3,-2);break;
-                case "settings": for(int k=0;k<8;k++){double a=k*Math.PI/4;float x=(float)Math.cos(a)*13,y=(float)Math.sin(a)*13;line(c,(float)Math.cos(a)*9,(float)Math.sin(a)*9,x,y);}q.setStyle(Paint.Style.FILL);c.drawCircle(0,0,7,q);q.setColor(bg);c.drawCircle(0,0,3,q);break;
-                case "library": stroke(c,Color.WHITE,3);c.drawRoundRect(-12,-13,12,13,3,3,q);line(c,-6,-6,7,-6);line(c,-6,0,7,0);line(c,-6,6,3,6);break;
-                case "music": path(c,2,-13,12,-16,12,8);c.drawCircle(-5,9,6,q);c.drawCircle(7,7,5,q);break;
-                case "heart": Path heart=new Path();heart.moveTo(0,13);heart.cubicTo(-22,0,-14,-15,-4,-10);heart.cubicTo(0,-8,0,-5,0,-5);heart.cubicTo(8,-17,22,-5,14,5);heart.close();c.drawPath(heart,q);break;
-                case "share": path(c,-10,0,10,-10);path(c,-10,0,10,10);c.drawCircle(-12,0,4,q);c.drawCircle(12,-12,4,q);c.drawCircle(12,12,4,q);break;
-                case "playlist": c.drawRoundRect(-13,-12,13,12,3,3,q);line(c,-7,-5,7,-5);line(c,-7,0,7,0);line(c,-7,5,3,5);break;
-                case "more": q.setStyle(Paint.Style.FILL);for(int x=-10;x<=10;x+=10)c.drawCircle(x,0,3,q);break;
-                case "surround": c.drawCircle(0,0,12,q);c.drawCircle(0,0,7,q);c.drawCircle(0,0,2,q);break;
-                case "speakers": c.drawArc(-14,-14,14,14,-55,110,false,q);c.drawArc(-9,-9,9,9,-55,110,false,q);c.drawCircle(-8,0,2,q);break;
-                case "treble": path(c,-12,9,-5,-9,1,5,7,-13,13,9);break;
-                case "favorite": c.drawCircle(0,0,12,q);c.drawCircle(0,0,5,q);break;
-                case "arrow": path(c,-8,-12,4,0,-8,12);break;
-                default: c.drawCircle(0,0,10,q);
+                case "play":q.setStyle(Paint.Style.FILL);path(c,-8,-14,15,0,-8,14,-8,-14);break;
+                case "pause":ln(c,-7,-13,-7,13);ln(c,7,-13,7,13);break;
+                case "previous":ln(c,-11,-13,-11,13);path(c,10,-13,-5,0,10,13);break;
+                case "next":ln(c,11,-13,11,13);path(c,-10,-13,5,0,-10,13);break;
+                case "shuffle":path(c,-14,-9,-8,-9,8,9,14,9);path(c,7,3,14,9,7,15);path(c,-14,9,-8,9,-1,3);path(c,7,-15,14,-9,7,-3);break;
+                case "repeat":path(c,10,-5,10,-11,4,-11);path(c,4,-11,-10,-11,-10,-3);path(c,-10,5,-10,11,-4,11);path(c,-4,11,10,11,10,3);path(c,5,-1,10,-5,14,-1);path(c,-5,1,-10,5,-14,1);break;
+                case "repeatone":path(c,10,-5,10,-11,4,-11);path(c,4,-11,-10,-11,-10,-3);path(c,-10,5,-10,11,-4,11);path(c,-4,11,10,11,10,3);ln(c,0,-5,0,5);ln(c,-3,-2,0,-5);ln(c,0,-5,3,-2);break;
+                case "settings":for(int k=0;k<8;k++){double a=k*Math.PI/4;ln(c,(float)Math.cos(a)*9,(float)Math.sin(a)*9,(float)Math.cos(a)*14,(float)Math.sin(a)*14);}q.setStyle(Paint.Style.FILL);c.drawCircle(0,0,7,q);q.setColor(bg);c.drawCircle(0,0,3,q);break;
+                case "library":c.drawRoundRect(-12,-13,12,13,3,3,q);ln(c,-6,-6,7,-6);ln(c,-6,0,7,0);ln(c,-6,6,3,6);break;
+                case "music":path(c,2,-13,12,-16,12,8);c.drawCircle(-5,9,6,q);c.drawCircle(7,7,5,q);break;
+                case "heart":Path heart=new Path();heart.moveTo(0,13);heart.cubicTo(-22,0,-14,-15,-4,-10);heart.cubicTo(0,-8,0,-5,0,-5);heart.cubicTo(8,-17,22,-5,14,5);heart.close();c.drawPath(heart,q);break;
+                case "share":path(c,-10,0,10,-10);path(c,-10,0,10,10);c.drawCircle(-12,0,4,q);c.drawCircle(12,-12,4,q);c.drawCircle(12,12,4,q);break;
+                case "playlist":c.drawRoundRect(-13,-12,13,12,3,3,q);ln(c,-7,-5,7,-5);ln(c,-7,0,7,0);ln(c,-7,5,3,5);break;
+                case "more":q.setStyle(Paint.Style.FILL);for(int z=-10;z<=10;z+=10)c.drawCircle(z,0,3,q);break;
+                case "surround":c.drawCircle(0,0,12,q);c.drawCircle(0,0,7,q);c.drawCircle(0,0,2,q);break;
+                case "speakers":c.drawArc(-14,-14,14,14,-55,110,false,q);c.drawArc(-9,-9,9,9,-55,110,false,q);c.drawCircle(-8,0,2,q);break;
+                case "treble":path(c,-12,9,-5,-9,1,5,7,-13,13,9);break;
+                case "favorite":c.drawCircle(0,0,12,q);c.drawCircle(0,0,5,q);break;
+                case "arrow":path(c,-8,-12,4,0,-8,12);break;
+                default:c.drawCircle(0,0,10,q);
             }
             c.restore();q.setShader(null);q.setStyle(Paint.Style.FILL);
         }
     }
-
     void buildShell(){
         shell=vertical();GradientDrawable pageBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{bg,palette[theme][1],bg});shell.setBackground(pageBg);setContentView(shell);
         content=vertical();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.addView(content);
@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
         play=control(playing?"pause":"play",true,66);play.setTextSize(25);play.setOnClickListener(v->{if(current<0){if(!tracks.isEmpty())playTrack(0);return;}command(MusicPlayerService.ACTION_TOGGLE);playing=!playing;((ProIcon)play).setIconName(playing?"pause":"play");});
         TextView next=control("next",false,52);next.setOnClickListener(v->command(MusicPlayerService.ACTION_NEXT));
         repeatBtn=control(repeat==2?"repeatone":"repeat",repeat>0,48);repeatBtn.setOnClickListener(v->{repeat=(repeat+1)%3;saveModes();sendModes();refreshModeButtons();});
-        controls.addView(shuffleBtn,lp(48,50));spacer(5,controls);controls.addView(prev,lp(52,52));spacer(5,controls);controls.addView(play,lp(66,66));spacer(5,controls);controls.addView(next,lp(52,52));spacer(5,controls);controls.addView(repeatBtn,lp(48,50));content.addView(controls);
+        controls.addView(shuffleBtn,lp(58,60));spacer(4,controls);controls.addView(prev,lp(62,64));spacer(4,controls);controls.addView(play,lp(88,90));spacer(4,controls);controls.addView(next,lp(62,64));spacer(4,controls);controls.addView(repeatBtn,lp(58,60));content.addView(controls);
         section("PRO AUDIO ENHANCEMENTS");
         LinearLayout fx=horizontal();String[] fxn={"3D SURROUND","3D SPEAKERS","TREBLE BOOST"};boolean[] states={surround,speakers,treble};String[] fxi={"surround","speakers","treble"};
         for(int i=0;i<3;i++){final int n=i;LinearLayout card=vertical();card.setGravity(Gravity.CENTER);card.setBackground(rounded(panel,bg,16,alpha(accent,100)));TextView ic=iconView(fxi[i],42,states[i]);ic.setGravity(Gravity.CENTER);TextView tx=label(fxn[i],9,Color.WHITE,true);tx.setGravity(Gravity.CENTER);TextView st=label(states[i]?"روشن":"خاموش",9,0xFFB5C2D7,false);st.setGravity(Gravity.CENTER);card.addView(ic);card.addView(tx);card.addView(st);card.setOnClickListener(v->{if(n==0)surround=!surround;else if(n==1)speakers=!speakers;else treble=!treble;saveEffects();sendEffects();showScreen(1);});fx.addView(card,new LinearLayout.LayoutParams(0,dp(76),1));if(i<2)spacer(7,fx);}content.addView(fx);
