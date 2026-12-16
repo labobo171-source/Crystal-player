@@ -19,6 +19,11 @@ public class MusicPlayerService extends Service {
     private static final String CHANNEL="crystal_playback";
     private static final int NOTIFICATION_ID=73;
     private MediaPlayer player;
+    private static volatile ArrayList<Uri> pendingUris;
+    private static volatile ArrayList<String> pendingTitles;
+    public static void setPendingPlaylist(ArrayList<Uri> uris,ArrayList<String> names){pendingUris=new ArrayList<>(uris);pendingTitles=new ArrayList<>(names);}
+    private static synchronized ArrayList<Uri> takePendingUris(){ArrayList<Uri> v=pendingUris;pendingUris=null;return v;}
+    private static synchronized ArrayList<String> takePendingTitles(){ArrayList<String> v=pendingTitles;pendingTitles=null;return v;}
     private AudioEffectsManager effects;
     private ArrayList<Uri> playlist=new ArrayList<>();
     private ArrayList<String> titles=new ArrayList<>();
@@ -32,8 +37,10 @@ public class MusicPlayerService extends Service {
         try {
         String action=intent.getAction();
         if(ACTION_PLAY.equals(action)){
-            ArrayList<Uri> u=intent.getParcelableArrayListExtra("playlist_uris");
-            ArrayList<String> t=intent.getStringArrayListExtra("playlist_titles");
+            ArrayList<Uri> u=takePendingUris();
+            ArrayList<String> t=takePendingTitles();
+            if(u==null)u=intent.getParcelableArrayListExtra("playlist_uris");
+            if(t==null)t=intent.getStringArrayListExtra("playlist_titles");
             if(u!=null)playlist=u;if(t!=null)titles=t;index=intent.getIntExtra("playlist_index",0);
             surround=intent.getBooleanExtra("surround",surround);speakers=intent.getBooleanExtra("speakers",speakers);treble=intent.getBooleanExtra("treble",treble);
             shuffle=intent.getBooleanExtra("shuffle",shuffle);repeatMode=intent.getIntExtra("repeat_mode",repeatMode);
