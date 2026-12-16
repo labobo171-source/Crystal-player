@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         }
     }
     boolean isFav(Track t){return favoriteIds.contains((int)t.id);}
-    void toggleFav(Track t){if(isFav(t))favoriteIds.remove((Integer)(int)t.id);else favoriteIds.add((int)t.id);StringBuilder s=new StringBuilder();for(int id:favoriteIds){if(s.length()>0)s.append(",");s.append(id);}getSharedPreferences(PREF,0).edit().putString("favorites",s.toString()).apply();}
+    void toggleFav(Track t){if(isFav(t))favoriteIds.remove((Integer)(int)t.id);else favoriteIds.add((int)t.id);favorites.clear();for(Track item:tracks)if(isFav(item))favorites.add(item);StringBuilder s=new StringBuilder();for(int id:favoriteIds){if(s.length()>0)s.append(",");s.append(id);}getSharedPreferences(PREF,0).edit().putString("favorites",s.toString()).apply();}
     void buildSettingsPage(){
         TextView h=label("تنظیمات",22,Color.WHITE,true);h.setPadding(0,dp(12),0,dp(16));content.addView(h);
         settingRow("انتخاب ظاهر برنامه","۶ تم تصویری اختصاصی",()->showThemeDialog());
