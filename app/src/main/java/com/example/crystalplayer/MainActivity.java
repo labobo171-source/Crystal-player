@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
     private void refreshTransportButtons(){
         if(shuffleButton==null)return;
         shuffleButton.setTextColor(shuffle?accent:muted);shuffleButton.setBackground(shape(shuffle?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,shuffle?accent:Color.argb(75,accent)));
-        repeatButton.setText(repeatMode==1?"↻¹":"↻");repeatButton.setTextColor(repeatMode>0?accent:muted);repeatButton.setBackground(shape(repeatMode>0?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,repeatMode>0?accent:Color.argb(75,accent)));
+        repeatButton.setText(repeatMode==2?"↻¹":"↻");repeatButton.setTextColor(repeatMode>0?accent:muted);repeatButton.setBackground(shape(repeatMode>0?palettes[themeIndex][2]:palettes[themeIndex][1],palettes[themeIndex][0],30,repeatMode>0?accent:Color.argb(75,accent)));
     }
     private void showThemes(){
         new AlertDialog.Builder(this).setTitle("انتخاب تم Crystal Player").setSingleChoiceItems(themeNames,themeIndex,(d,which)->{themeIndex=which;getSharedPreferences("crystal_audio",MODE_PRIVATE).edit().putInt("theme",themeIndex).apply();d.dismiss();applySystemColors();buildUi();if(adapter!=null){loadTracks();}refreshEffectButtons();refreshTransportButtons();}).setNegativeButton("بستن",null).show();
