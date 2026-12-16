@@ -14,7 +14,7 @@ import java.util.Random;
 public class MusicPlayerService extends Service {
     public static final String ACTION_PLAY="crystal.PLAY", ACTION_TOGGLE="crystal.TOGGLE",
         ACTION_NEXT="crystal.NEXT", ACTION_PREVIOUS="crystal.PREVIOUS",
-        ACTION_EFFECTS="crystal.EFFECTS", ACTION_STOP="crystal.STOP", ACTION_MODES="crystal.MODES";
+        ACTION_EFFECTS="crystal.EFFECTS", ACTION_STOP="crystal.STOP", ACTION_MODES="crystal.MODES", ACTION_SEEK="crystal.SEEK";
     private static final String CHANNEL="crystal_playback";
     private static final int NOTIFICATION_ID=73;
     private MediaPlayer player;
@@ -44,7 +44,7 @@ public class MusicPlayerService extends Service {
             surround=intent.getBooleanExtra("surround",surround);speakers=intent.getBooleanExtra("speakers",speakers);treble=intent.getBooleanExtra("treble",treble);applyEffects();
         }else if(ACTION_MODES.equals(action)){
             shuffle=intent.getBooleanExtra("shuffle",shuffle);repeatMode=intent.getIntExtra("repeat_mode",repeatMode);
-        }else if(ACTION_STOP.equals(action)){stopPlayback();}
+        }else if(ACTION_SEEK.equals(action)){if(player!=null){try{player.seekTo(intent.getIntExtra("position",0));}catch(Exception ignored){}}}else if(ACTION_STOP.equals(action)){stopPlayback();}
         return START_STICKY;
     }
     private int nextIndex(){
