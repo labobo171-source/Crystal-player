@@ -1,6 +1,7 @@
 package com.example.crystalplayer;
 
-import android.Manifest;\nimport android.media.audiofx.Visualizer;
+import android.Manifest;
+import android.media.audiofx.Visualizer;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -45,7 +46,8 @@ public class MainActivity extends Activity {
     final ExecutorService io=Executors.newSingleThreadExecutor();
     final HashMap<Long,Drawable> artCache=new HashMap<>();
     final HashSet<Long> artLoading=new HashSet<>();
-    int progress=0;\n    SpectrumView spectrum; Visualizer audioVisualizer; int visualizerSession=-1; boolean errorShown=false; static final int REQ_VISUALIZER=77;
+    int progress=0;
+    SpectrumView spectrum; Visualizer audioVisualizer; int visualizerSession=-1; boolean errorShown=false; static final int REQ_VISUALIZER=77;
     static class Track {
         long id,album,duration; Uri uri; String title,artist;
         Track(long i,long al,long du,Uri u,String t,String ar){id=i;album=al;duration=du;uri=u;title=t;artist=ar;}
@@ -62,7 +64,8 @@ public class MainActivity extends Activity {
     }
     int[] parseIds(String s){String[] a=s.split(",");int[] r=new int[a.length];for(int i=0;i<a.length;i++)try{r[i]=Integer.parseInt(a[i]);}catch(Exception e){r[i]=-1;}return r;}
     boolean hasPermission(){return ContextCompat.checkSelfPermission(this,Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED;}
-    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==REQ&&g.length>0&&g[0]==0)loadTracks();\n        if(r==REQ_VISUALIZER&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startVisualizerIfNeeded();}
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==REQ&&g.length>0&&g[0]==0)loadTracks();
+        if(r==REQ_VISUALIZER&&g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)startVisualizerIfNeeded();}
     void colors(){accent=palette[theme][3];bg=palette[theme][0];panel=palette[theme][1];glow=palette[theme][4];getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);}
     int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable rounded(int c1,int c2,int radius,int stroke){GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{c1,c2});d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;}
@@ -143,7 +146,8 @@ public class MainActivity extends Activity {
     void section(String s){TextView t=label(s,13,accent,true);t.setPadding(dp(3),dp(18),0,dp(9));content.addView(t);}
     void buildPlayerPage(){
         FrameLayout hero=new FrameLayout(this);int heroStart=theme==5?0xFF3E0B32:palette[theme][1];int heroMid=theme==5?0xFF74164F:palette[theme][2];int heroEnd=theme==5?0xFF4B103D:palette[theme][1];GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{heroStart,heroMid,heroEnd});heroBg.setCornerRadius(dp(25));heroBg.setStroke(dp(1),alpha(accent,190));hero.setBackground(heroBg);hero.setClipToOutline(true);
-        ArtView art=new ArtView(this,theme);hero.addView(art,new FrameLayout.LayoutParams(-1,-1));\n        spectrum=new SpectrumView(this,theme);FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(-1,dp(76),Gravity.BOTTOM);vp.bottomMargin=dp(49);hero.addView(spectrum,vp);
+        ArtView art=new ArtView(this,theme);hero.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        spectrum=new SpectrumView(this,theme);FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(-1,dp(76),Gravity.BOTTOM);vp.bottomMargin=dp(49);hero.addView(spectrum,vp);
         cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);GradientDrawable coverFrame=new GradientDrawable();coverFrame.setShape(GradientDrawable.OVAL);coverFrame.setColor(bg);coverFrame.setStroke(dp(3),glow);cover.setBackground(coverFrame);cover.setClipToOutline(true);cover.setImageDrawable(current>=0&&current<tracks.size()?getAlbumArt(tracks.get(current).album):rounded(palette[theme][2],panel,100,alpha(accent,180)));if(current>=0&&current<tracks.size()){cover.setTag(tracks.get(current).album);loadAlbumArt(tracks.get(current).album,cover);}FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(dp(160),dp(160),Gravity.TOP|Gravity.CENTER_HORIZONTAL);cp.topMargin=dp(28);cover.setElevation(dp(10));hero.addView(cover,cp);
         LinearLayout info=vertical();info.setGravity(Gravity.CENTER);TextView tagline=label("IMMERSIVE CRYSTAL SOUND",11,glow,true);tagline.setGravity(Gravity.CENTER);TextView sub=label("صدای فراگیر • وضوح کریستالی",10,0xFFB8C6D9,false);sub.setGravity(Gravity.CENTER);
         info.addView(tagline);info.addView(sub);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,dp(44),Gravity.BOTTOM);ip.bottomMargin=dp(7);hero.addView(info,ip);
@@ -262,7 +266,10 @@ public class MainActivity extends Activity {
         });
     }
     void playTrack(int i){if(i<0||i>=tracks.size())return;current=i;progress=0;playing=true;errorShown=false;MusicPlayerService.lastPlaybackError="";ArrayList<Uri> uris=new ArrayList<>(tracks.size());ArrayList<String> names=new ArrayList<>(tracks.size());for(Track t:tracks){uris.add(t.uri);names.add(t.title);}MusicPlayerService.setPendingPlaylist(uris,names);Intent in=new Intent(this,MusicPlayerService.class);in.setAction(MusicPlayerService.ACTION_PLAY);in.putExtra("playlist_index",i);in.putExtra("surround",surround);in.putExtra("speakers",speakers);in.putExtra("treble",treble);in.putExtra("shuffle",shuffle);in.putExtra("repeat_mode",repeat);ContextCompat.startForegroundService(this,in);showScreen(1);if(Build.VERSION.SDK_INT>=23&&ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)ActivityCompat.requestPermissions(this,new String[]{Manifest.permission.RECORD_AUDIO},REQ_VISUALIZER);}
-    void command(String action){Intent i=new Intent(this,MusicPlayerService.class);i.setAction(action);try{startService(i);}catch(Exception e){if(current>=0)playTrack(current);}}\n    void skipFromUi(int step){if(tracks.isEmpty())return;if(current<0){playTrack(0);return;}int target;if(shuffle&&tracks.size()>1){Random r=new Random();do{target=r.nextInt(tracks.size());}while(target==current);}else target=(current+step+tracks.size())%tracks.size();playTrack(target);}\n    void startVisualizerIfNeeded(){if(Build.VERSION.SDK_INT<19||Build.VERSION.SDK_INT>=23&&ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return;int session=MusicPlayerService.activeAudioSessionId;if(session<=0||session==visualizerSession)return;stopVisualizer();try{audioVisualizer=new Visualizer(session);audioVisualizer.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);audioVisualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener(){public void onWaveFormDataCapture(Visualizer v,byte[] w,int rate){}public void onFftDataCapture(Visualizer v,byte[] fft,int rate){if(spectrum!=null)spectrum.setFft(fft);}},Visualizer.getMaxCaptureRate()/2,false,true);audioVisualizer.setEnabled(true);visualizerSession=session;}catch(Exception e){stopVisualizer();}}\n    void stopVisualizer(){if(audioVisualizer!=null){try{audioVisualizer.setEnabled(false);audioVisualizer.release();}catch(Exception ignored){}audioVisualizer=null;}visualizerSession=-1;}
+    void command(String action){Intent i=new Intent(this,MusicPlayerService.class);i.setAction(action);try{startService(i);}catch(Exception e){if(current>=0)playTrack(current);}}
+    void skipFromUi(int step){if(tracks.isEmpty())return;if(current<0){playTrack(0);return;}int target;if(shuffle&&tracks.size()>1){Random r=new Random();do{target=r.nextInt(tracks.size());}while(target==current);}else target=(current+step+tracks.size())%tracks.size();playTrack(target);}
+    void startVisualizerIfNeeded(){if(Build.VERSION.SDK_INT<19||Build.VERSION.SDK_INT>=23&&ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return;int session=MusicPlayerService.activeAudioSessionId;if(session<=0||session==visualizerSession)return;stopVisualizer();try{audioVisualizer=new Visualizer(session);audioVisualizer.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);audioVisualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener(){public void onWaveFormDataCapture(Visualizer v,byte[] w,int rate){}public void onFftDataCapture(Visualizer v,byte[] fft,int rate){if(spectrum!=null)spectrum.setFft(fft);}},Visualizer.getMaxCaptureRate()/2,false,true);audioVisualizer.setEnabled(true);visualizerSession=session;}catch(Exception e){stopVisualizer();}}
+    void stopVisualizer(){if(audioVisualizer!=null){try{audioVisualizer.setEnabled(false);audioVisualizer.release();}catch(Exception ignored){}audioVisualizer=null;}visualizerSession=-1;}
     void saveModes(){getSharedPreferences(PREF,0).edit().putBoolean("shuffle",shuffle).putInt("repeat_mode",repeat).apply();}
     void sendModes(){Intent i=new Intent(this,MusicPlayerService.class);i.setAction(MusicPlayerService.ACTION_MODES);i.putExtra("shuffle",shuffle);i.putExtra("repeat_mode",repeat);try{startService(i);}catch(Exception e){}}
     void saveEffects(){getSharedPreferences(PREF,0).edit().putBoolean("surround",surround).putBoolean("speakers",speakers).putBoolean("treble",treble).apply();sendEffects();}
@@ -278,7 +285,8 @@ public class MainActivity extends Activity {
         void setFft(byte[] data){fft=data==null?new byte[0]:data.clone();postInvalidate();}
         @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;int bars=48;float gap=dp(2),bw=(w-gap*(bars-1))/bars;int color=palette[style][3],light=palette[style][4];for(int i=0;i<bars;i++){float mag=0;if(fft.length>2){int bin=Math.min(fft.length-2,2+(int)(Math.pow(i/(float)bars,1.7)*fft.length*.45));mag=(float)(Math.hypot(fft[bin],fft[bin+1])/128.0);}else mag=.05f;float envelope=Math.min(1f,mag*1.35f);float wave=(float)(.08+Math.abs(Math.sin((frame+i*.7)*.12))*.07);float barH=Math.max(dp(4),h*(.12f+envelope*.78f+wave));float x=i*(bw+gap),top=h-barH;paint.setShader(new LinearGradient(x,top,x,h,new int[]{light,color,alpha(color,75)},null,Shader.TileMode.CLAMP));canvas.drawRoundRect(x,top,x+bw,h,dp(3),dp(3),paint);paint.setShader(null);if(i%4==0){paint.setColor(alpha(light,120));canvas.drawCircle(x+bw/2,Math.max(dp(2),top-dp(3)),dp(1.3f),paint);}}frame++;postInvalidateDelayed(45);}
     }
-\n    class ArtView extends View{
+
+    class ArtView extends View{
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         final int style;
         ArtView(Context c,int s){super(c);style=s;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
