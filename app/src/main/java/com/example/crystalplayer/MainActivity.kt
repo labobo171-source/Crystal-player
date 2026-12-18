@@ -2,6 +2,7 @@ package com.example.crystalplayer
 
 import android.Manifest
 import android.content.ContentUris
+import android.graphics.BitmapFactory
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -58,6 +62,7 @@ class MainActivity:ComponentActivity(){
  private var player:ExoPlayer?=null
  private var tracks by mutableStateOf<List<Track>>(emptyList())
  private var currentIndex by mutableIntStateOf(-1)
+ private var artwork by mutableStateOf<android.graphics.Bitmap?>(null)
  private val permissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){if(it)loadTracks()}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState); player=ExoPlayer.Builder(this).build()
@@ -66,7 +71,7 @@ class MainActivity:ComponentActivity(){
   setContent { CrystalPlayerScreen(tracks,{permissionLauncher.launch(permission)},{playTrack(it)},
    {if(tracks.isNotEmpty())playTrack(if(currentIndex<=0)tracks.lastIndex else currentIndex-1)},
    {if(tracks.isNotEmpty())playTrack(if(currentIndex<0||currentIndex>=tracks.lastIndex)0 else currentIndex+1)},
-   {if(player?.isPlaying==true)player?.pause() else player?.play()},player) }
+   {if(player?.isPlaying==true)player?.pause() else player?.play()},player,artwork) }
  }
  private fun loadTracks(){
   val list=mutableListOf<Track>(); val uri=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -76,12 +81,23 @@ class MainActivity:ComponentActivity(){
    while(c.moveToNext()){val n=c.getLong(id);list.add(Track(n,c.getString(title)?:"بدون عنوان",c.getString(artist)?:"هنرمند ناشناس",ContentUris.withAppendedId(uri,n)))}
   }; tracks=list
  }
- private fun playTrack(i:Int){if(i !in tracks.indices)return;currentIndex=i;player?.apply{setMediaItems(tracks.map{MediaItem.fromUri(it.uri)},i,0);prepare();play()}}
+ private fun playTrack(i:Int){
+  if(i !in tracks.indices)return
+  currentIndex=i
+  artwork=try {
+   val r=android.media.MediaMetadataRetriever()
+   r.setDataSource(this,tracks[i].uri)
+   val bytes=r.embeddedPicture
+   r.release()
+   if(bytes!=null) BitmapFactory.decodeByteArray(bytes,0,bytes.size) else null
+  } catch (_:Exception){null}
+  player?.apply{setMediaItems(tracks.map{MediaItem.fromUri(it.uri)},i,0);prepare();play()}
+ }
  override fun onDestroy(){player?.release();player=null;super.onDestroy()}
 }
 
 @Composable
-private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,play:(Int)->Unit,previous:()->Unit,next:()->Unit,toggle:()->Unit,player:ExoPlayer?){
+private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,play:(Int)->Unit,previous:()->Unit,next:()->Unit,toggle:()->Unit,player:ExoPlayer?,artwork:android.graphics.Bitmap?){
  var themeIndex by remember{mutableIntStateOf(3)}
  var tab by remember{mutableStateOf("آهنگ‌ها")}
  var menu by remember{mutableStateOf(false)}
@@ -93,7 +109,17 @@ private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,pl
  var favorites by remember{mutableStateOf(setOf<Long>())}
  var clock by remember{mutableStateOf("")};var date by remember{mutableStateOf("")}
  val t=themes[themeIndex]
- LaunchedEffect(Unit){while(true){playing=player?.isPlaying==true;clock=SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date());date=SimpleDateFormat("EEEE d MMMM",Locale("fa")).format(Date());delay(700)}}
+ LaunchedEffect(Unit){while(true){
+  playing=player?.isPlaying==true
+  val d=player?.duration?:0L
+  duration=if(d>0)d.toFloat() else 0f
+  position=(player?.currentPosition?:0L).toFloat().coerceIn(0f,if(duration>0)duration else 0f)
+  val idx=player?.currentMediaItemIndex?:-1
+  if(idx in tracks.indices){title=tracks[idx].title;artist=tracks[idx].artist}
+  clock=SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date())
+  date=SimpleDateFormat("EEEE d MMMM",Locale("fa")).format(Date())
+  delay(500)
+ }}
  MaterialTheme(colorScheme=darkColorScheme(primary=t.accent,background=t.bg,surface=t.surface)){
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.bg,t.mid,t.surface,t.bg)))){
    Canvas(Modifier.fillMaxSize()){for(i in 0..8){val x=size.width*(i+0.5f)/9;drawCircle(t.accent.copy(alpha=.045f),2.5f+(i%3),Offset(x,size.height*(.16f+(i%5)*.15f)))}}
@@ -109,17 +135,21 @@ private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,pl
       drawCircle(Brush.linearGradient(listOf(t.surface,t.bg)),r,c);drawCircle(t.accent.copy(alpha=.55f),r,c,style=androidx.compose.ui.graphics.drawscope.Stroke(2.5f))
       for(scale in listOf(.84f,.68f,.48f))drawCircle(t.accent.copy(alpha=.14f),r*scale,c,style=androidx.compose.ui.graphics.drawscope.Stroke(1.3f))
      }
-     CrystalGem(t,Modifier.size(112.dp))
+     if(artwork!=null) Image(bitmap=artwork!!.asImageBitmap(),contentDescription="کاور آهنگ",contentScale=ContentScale.Crop,modifier=Modifier.size(214.dp).clip(CircleShape)) else CrystalGem(t,Modifier.size(112.dp))
     }
     Text(title,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.CenterHorizontally))
     Text(artist,color=t.accent.copy(alpha=.85f),fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.CenterHorizontally).padding(top=5.dp))
-    Spectrum(t,Modifier.fillMaxWidth().height(43.dp).padding(top=7.dp,bottom=3.dp))
+    Column(Modifier.fillMaxWidth().padding(top=7.dp)){
+     Slider(value=position,valueRange=0f..(if(duration>0)duration else 1f),onValueChange={position=it},onValueChangeFinished={player?.seekTo(position.toLong())},colors=SliderDefaults.colors(thumbColor=t.glow,activeTrackColor=t.accent,inactiveTrackColor=Color.White.copy(alpha=.22f)),modifier=Modifier.height(22.dp))
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(formatTime(position),color=Color.LightGray,fontSize=10.sp);Text(formatTime(duration),color=Color.LightGray,fontSize=10.sp)}
+    }
+    Spectrum(t,Modifier.fillMaxWidth().height(43.dp).padding(top=5.dp,bottom=3.dp))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-     IconButton(onClick={shuffle=!shuffle}){Icon(Icons.Default.Shuffle,null,tint=if(shuffle)t.accent else Color.LightGray,modifier=Modifier.size(20.dp))}
+     IconButton(onClick={shuffle=!shuffle;player?.shuffleModeEnabled=shuffle}){Icon(Icons.Default.Shuffle,null,tint=if(shuffle)t.accent else Color.LightGray,modifier=Modifier.size(20.dp))}
      IconButton(onClick=previous){Icon(Icons.Default.SkipPrevious,null,tint=Color.White,modifier=Modifier.size(32.dp))}
      FilledIconButton(onClick=toggle,modifier=Modifier.size(66.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=t.accent,contentColor=t.bg)){Icon(if(playing)Icons.Default.Pause else Icons.Default.PlayArrow,null,modifier=Modifier.size(40.dp))}
      IconButton(onClick=next){Icon(Icons.Default.SkipNext,null,tint=Color.White,modifier=Modifier.size(32.dp))}
-     IconButton(onClick={repeat=!repeat}){Icon(Icons.Default.Repeat,null,tint=if(repeat)t.accent else Color.LightGray,modifier=Modifier.size(20.dp))}
+     IconButton(onClick={repeat=!repeat;player?.repeatMode=if(repeat)androidx.media3.common.Player.REPEAT_MODE_ALL else androidx.media3.common.Player.REPEAT_MODE_OFF}){Icon(Icons.Default.Repeat,null,tint=if(repeat)t.accent else Color.LightGray,modifier=Modifier.size(20.dp))}
     }
     Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp)){listOf("آهنگ‌ها","علاقه‌مندی").forEach{v->Surface(color=if(tab==v)t.accent.copy(alpha=.17f)else Color.Transparent,shape=RoundedCornerShape(24.dp),modifier=Modifier.padding(end=8.dp).clickable{tab=v}){Text(v,color=if(tab==v)t.accent else Color.LightGray,modifier=Modifier.padding(horizontal=17.dp,vertical=9.dp),fontSize=12.sp)}}}
     if(tracks.isEmpty()){Column(Modifier.fillMaxWidth().weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.LibraryMusic,null,tint=t.accent,modifier=Modifier.size(38.dp));Text("کتابخانه موسیقی",color=Color.White,fontWeight=FontWeight.Bold);Text("برای نمایش آهنگ‌های گوشی دسترسی لازم است.",color=Color.LightGray,fontSize=12.sp);TextButton(onClick=requestPermission){Text("اعطای دسترسی",color=t.accent)}}}
@@ -139,6 +169,8 @@ private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,pl
   }
  }
 }
+
+private fun formatTime(ms:Float):String{val sec=(ms/1000).toInt().coerceAtLeast(0);return String.format(Locale.US,"%02d:%02d",sec/60,sec%60)}
 
 @Composable private fun CrystalGem(t:PlayerTheme,m:Modifier){Box(m.clip(CircleShape).background(Brush.radialGradient(listOf(t.glow.copy(alpha=.25f),t.accent.copy(alpha=.1f),t.bg))),contentAlignment=Alignment.Center){Canvas(Modifier.fillMaxSize()){val c=Offset(size.width/2,size.height/2);val r=size.minDimension*.34f;val p=listOf(Offset(c.x,c.y-r),Offset(c.x+r*.72f,c.y-r*.35f),Offset(c.x+r*.72f,c.y+r*.48f),Offset(c.x,c.y+r),Offset(c.x-r*.72f,c.y+r*.48f),Offset(c.x-r*.72f,c.y-r*.35f));for(i in p.indices)drawLine(t.glow.copy(alpha=.9f),p[i],p[(i+1)%p.size],2.5f,cap=StrokeCap.Round);drawLine(Color.White.copy(alpha=.6f),p[0],p[3],1.5f);drawLine(t.accent,p[1],p[4],1.5f);drawCircle(t.accent,4f,c)}}}
 
