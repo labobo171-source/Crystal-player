@@ -9,6 +9,8 @@ import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,169 +25,121 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
 
 data class Track(val id: Long, val title: String, val artist: String, val uri: android.net.Uri)
-data class PlayerTheme(val name: String, val background: Color, val surface: Color, val accent: Color, val glow: Color)
-
+data class PlayerTheme(val name:String,val bg:Color,val mid:Color,val surface:Color,val accent:Color,val glow:Color)
 private val themes = listOf(
-    PlayerTheme("بهار", Color(0xFF071F20), Color(0xFF103B38), Color(0xFF62E6B5), Color(0xFFB5FFE4)),
-    PlayerTheme("تابستان", Color(0xFF07182D), Color(0xFF12385B), Color(0xFFFFC45C), Color(0xFFFFE7A8)),
-    PlayerTheme("پاییز", Color(0xFF24100C), Color(0xFF4A2117), Color(0xFFFF8A43), Color(0xFFFFC08A)),
-    PlayerTheme("زمستان", Color(0xFF081B2A), Color(0xFF173B55), Color(0xFF8DE5FF), Color(0xFFD8F7FF)),
-    PlayerTheme("نئون", Color(0xFF100B25), Color(0xFF241747), Color(0xFFB58CFF), Color(0xFFE1C9FF)),
-    PlayerTheme("مشکی طلایی", Color(0xFF090909), Color(0xFF24211A), Color(0xFFD8B45A), Color(0xFFFFE7A0))
+ PlayerTheme("بهار",Color(0xFF061C20),Color(0xFF10443D),Color(0xFF153D3A),Color(0xFF69E6B9),Color(0xFFB8FFE3)),
+ PlayerTheme("تابستان",Color(0xFF06172D),Color(0xFF12466A),Color(0xFF173B5B),Color(0xFFFFC45B),Color(0xFFFFE6A4)),
+ PlayerTheme("پاییز",Color(0xFF1D0B09),Color(0xFF562719),Color(0xFF432016),Color(0xFFFF8847),Color(0xFFFFC18F)),
+ PlayerTheme("زمستان",Color(0xFF061827),Color(0xFF17445D),Color(0xFF183B53),Color(0xFF8DE8FF),Color(0xFFD8F8FF)),
+ PlayerTheme("نئون",Color(0xFF0B0820),Color(0xFF292052),Color(0xFF21183E),Color(0xFFB58BFF),Color(0xFFE2C9FF)),
+ PlayerTheme("مشکی طلایی",Color(0xFF070707),Color(0xFF29251A),Color(0xFF201E19),Color(0xFFDDB95F),Color(0xFFFFE9A5))
 )
 
-class MainActivity : ComponentActivity() {
-    private var player: ExoPlayer? = null
-    private var tracks by mutableStateOf<List<Track>>(emptyList())
-    private var permissionGranted by mutableStateOf(false)
-    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionGranted = granted
-        if (granted) loadTracks()
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        player = ExoPlayer.Builder(this).build()
-        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-        permissionGranted = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-        if (permissionGranted) loadTracks()
-        setContent {
-            CrystalPlayerScreen(
-                tracks = tracks,
-                onRequestPermission = { permissionLauncher.launch(permission) },
-                onPlay = { index -> playTrack(index) },
-                onPrevious = { player?.seekToPreviousMediaItem() },
-                onNext = { player?.seekToNextMediaItem() },
-                onToggle = { if (player?.isPlaying == true) player?.pause() else player?.play() },
-                player = player
-            )
-        }
-    }
-
-    private fun loadTracks() {
-        val found = mutableListOf<Track>()
-        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST)
-        contentResolver.query(collection, projection, MediaStore.Audio.Media.IS_MUSIC + "!= 0", null, MediaStore.Audio.Media.DATE_ADDED + " DESC")?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-            val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idCol)
-                found.add(Track(id, cursor.getString(titleCol) ?: "بدون عنوان", cursor.getString(artistCol) ?: "هنرمند ناشناس", ContentUris.withAppendedId(collection, id)))
-            }
-        }
-        tracks = found
-    }
-
-    private fun playTrack(index: Int) {
-        val list = tracks
-        if (index !in list.indices) return
-        val exo = player ?: return
-        exo.setMediaItems(list.map { MediaItem.fromUri(it.uri) }, index, 0L)
-        exo.prepare()
-        exo.play()
-    }
-
-    override fun onDestroy() {
-        player?.release()
-        player = null
-        super.onDestroy()
-    }
+class MainActivity:ComponentActivity(){
+ private var player:ExoPlayer?=null
+ private var tracks by mutableStateOf<List<Track>>(emptyList())
+ private var currentIndex by mutableIntStateOf(-1)
+ private val permissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){if(it)loadTracks()}
+ override fun onCreate(savedInstanceState:Bundle?){
+  super.onCreate(savedInstanceState); player=ExoPlayer.Builder(this).build()
+  val permission=if(Build.VERSION.SDK_INT>=33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+  if(ContextCompat.checkSelfPermission(this,permission)==PackageManager.PERMISSION_GRANTED)loadTracks()
+  setContent { CrystalPlayerScreen(tracks,{permissionLauncher.launch(permission)},{playTrack(it)},
+   {if(tracks.isNotEmpty())playTrack(if(currentIndex<=0)tracks.lastIndex else currentIndex-1)},
+   {if(tracks.isNotEmpty())playTrack(if(currentIndex<0||currentIndex>=tracks.lastIndex)0 else currentIndex+1)},
+   {if(player?.isPlaying==true)player?.pause() else player?.play()},player) }
+ }
+ private fun loadTracks(){
+  val list=mutableListOf<Track>(); val uri=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+  val cols=arrayOf(MediaStore.Audio.Media._ID,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST)
+  contentResolver.query(uri,cols,MediaStore.Audio.Media.IS_MUSIC+"!= 0",null,MediaStore.Audio.Media.DATE_ADDED+" DESC")?.use{c->
+   val id=c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);val title=c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);val artist=c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+   while(c.moveToNext()){val n=c.getLong(id);list.add(Track(n,c.getString(title)?:"بدون عنوان",c.getString(artist)?:"هنرمند ناشناس",ContentUris.withAppendedId(uri,n)))}
+  }; tracks=list
+ }
+ private fun playTrack(i:Int){if(i !in tracks.indices)return;currentIndex=i;player?.apply{setMediaItems(tracks.map{MediaItem.fromUri(it.uri)},i,0);prepare();play()}}
+ override fun onDestroy(){player?.release();player=null;super.onDestroy()}
 }
 
 @Composable
-private fun CrystalPlayerScreen(
-    tracks: List<Track>,
-    onRequestPermission: () -> Unit,
-    onPlay: (Int) -> Unit,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onToggle: () -> Unit,
-    player: ExoPlayer?
-) {
-    var themeIndex by remember { mutableIntStateOf(0) }
-    var selectedTab by remember { mutableStateOf("آهنگ‌ها") }
-    var expandedThemes by remember { mutableStateOf(false) }
-    var currentTitle by remember { mutableStateOf("آهنگی انتخاب نشده") }
-    val theme = themes[themeIndex]
-    val isPlaying by remember { derivedStateOf { player?.isPlaying == true } }
-
-    MaterialTheme(colorScheme = darkColorScheme(primary = theme.accent, background = theme.background, surface = theme.surface)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(theme.background, theme.surface, theme.background)))) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        Text("CRYSTAL", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                        Text("PLAYER", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                    }
-                    Box {
-                        IconButton(onClick = { expandedThemes = true }) { Icon(Icons.Default.Palette, "انتخاب تم", tint = theme.accent) }
-                        DropdownMenu(expanded = expandedThemes, onDismissRequest = { expandedThemes = false }) {
-                            themes.forEachIndexed { index, item ->
-                                DropdownMenuItem(text = { Text(item.name) }, onClick = { themeIndex = index; expandedThemes = false }, leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(item.accent)) })
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-                Box(Modifier.fillMaxWidth().weight(0.9f), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(236.dp).clip(CircleShape).background(Brush.radialGradient(listOf(theme.glow.copy(alpha = 0.42f), theme.accent.copy(alpha = 0.12f), Color.Transparent))), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(194.dp).clip(CircleShape).background(Brush.linearGradient(listOf(theme.surface, theme.background))).padding(3.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.fillMaxSize().clip(CircleShape).background(theme.surface), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Album, null, tint = theme.accent.copy(alpha = 0.9f), modifier = Modifier.size(82.dp))
-                            }
-                        }
-                    }
-                }
-                Text(currentTitle, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
-                Text("Crystal Player", color = theme.accent.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 5.dp))
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(30.dp)) }
-                    FilledIconButton(onClick = onToggle, modifier = Modifier.size(58.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = theme.accent, contentColor = theme.background)) {
-                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, modifier = Modifier.size(34.dp))
-                    }
-                    IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(30.dp)) }
-                }
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("آهنگ‌ها", "علاقه‌مندی").forEach { tab ->
-                        Surface(color = if (selectedTab == tab) theme.accent.copy(alpha = 0.2f) else Color.Transparent, shape = RoundedCornerShape(20.dp), modifier = Modifier.clickable { selectedTab = tab }) {
-                            Text(tab, color = if (selectedTab == tab) theme.accent else Color.LightGray, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp), fontSize = 13.sp)
-                        }
-                    }
-                }
-                if (tracks.isEmpty()) {
-                    Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("برای نمایش موسیقی‌های گوشی، دسترسی فایل صوتی لازم است.", color = Color.LightGray)
-                        TextButton(onClick = onRequestPermission) { Text("اعطای دسترسی", color = theme.accent) }
-                    }
-                } else {
-                    LazyColumn(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        itemsIndexed(tracks) { index, track ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { currentTitle = track.title; onPlay(index) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.MusicNote, null, tint = theme.accent)
-                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                    Text(track.artist, color = Color.LightGray, fontSize = 12.sp, maxLines = 1)
-                                }
-                                IconButton(onClick = { currentTitle = track.title; onPlay(index) }) { Icon(Icons.Default.PlayArrow, null, tint = theme.accent) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,play:(Int)->Unit,previous:()->Unit,next:()->Unit,toggle:()->Unit,player:ExoPlayer?){
+ var themeIndex by remember{mutableIntStateOf(3)}
+ var tab by remember{mutableStateOf("آهنگ‌ها")}
+ var menu by remember{mutableStateOf(false)}
+ var title by remember{mutableStateOf("هنوز آهنگی انتخاب نشده")}
+ var artist by remember{mutableStateOf("Crystal Player")}
+ var playing by remember{mutableStateOf(false)}
+ var shuffle by remember{mutableStateOf(false)}
+ var repeat by remember{mutableStateOf(false)}
+ var favorites by remember{mutableStateOf(setOf<Long>())}
+ var clock by remember{mutableStateOf("")};var date by remember{mutableStateOf("")}
+ val t=themes[themeIndex]
+ LaunchedEffect(Unit){while(true){playing=player?.isPlaying==true;clock=SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date());date=SimpleDateFormat("EEEE d MMMM",Locale("fa")).format(Date());delay(700)}}
+ MaterialTheme(colorScheme=darkColorScheme(primary=t.accent,background=t.bg,surface=t.surface)){
+  Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.bg,t.mid,t.surface,t.bg)))){
+   Canvas(Modifier.fillMaxSize()){for(i in 0..8){val x=size.width*(i+0.5f)/9;drawCircle(t.accent.copy(alpha=.045f),2.5f+(i%3),Offset(x,size.height*(.16f+(i%5)*.15f)))}}
+   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=21.dp)){
+    Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+     Column{Text("C R Y S T A L",color=t.accent,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("PLAYER",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)}
+     Column(horizontalAlignment=Alignment.End){Text(clock,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold);Text(date,color=t.accent,fontSize=10.sp)}
+     Box{IconButton(onClick={menu=true}){Icon(Icons.Default.Palette,null,tint=t.accent,modifier=Modifier.size(27.dp))};DropdownMenu(menu,{menu=false}){themes.forEachIndexed{i,v->DropdownMenuItem(text={Text(v.name)},onClick={themeIndex=i;menu=false},leadingIcon={Box(Modifier.size(13.dp).clip(CircleShape).background(v.accent))})}}}
     }
+    Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
+     Canvas(Modifier.fillMaxSize()){val c=Offset(size.width/2,size.height/2);val r=minOf(size.width*.35f,size.height*.39f)
+      drawCircle(t.accent.copy(alpha=.055f),r*1.48f,c);drawCircle(Brush.radialGradient(listOf(t.glow.copy(alpha=.19f),t.accent.copy(alpha=.06f),Color.Transparent),c,r*1.5f),r*1.5f,c)
+      drawCircle(Brush.linearGradient(listOf(t.surface,t.bg)),r,c);drawCircle(t.accent.copy(alpha=.55f),r,c,style=androidx.compose.ui.graphics.drawscope.Stroke(2.5f))
+      for(scale in listOf(.84f,.68f,.48f))drawCircle(t.accent.copy(alpha=.14f),r*scale,c,style=androidx.compose.ui.graphics.drawscope.Stroke(1.3f))
+     }
+     CrystalGem(t,Modifier.size(112.dp))
+    }
+    Text(title,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.CenterHorizontally))
+    Text(artist,color=t.accent.copy(alpha=.85f),fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.align(Alignment.CenterHorizontally).padding(top=5.dp))
+    Spectrum(t,Modifier.fillMaxWidth().height(43.dp).padding(top=7.dp,bottom=3.dp))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+     IconButton(onClick={shuffle=!shuffle}){Icon(Icons.Default.Shuffle,null,tint=if(shuffle)t.accent else Color.LightGray,modifier=Modifier.size(20.dp))}
+     IconButton(onClick=previous){Icon(Icons.Default.SkipPrevious,null,tint=Color.White,modifier=Modifier.size(32.dp))}
+     FilledIconButton(onClick=toggle,modifier=Modifier.size(66.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=t.accent,contentColor=t.bg)){Icon(if(playing)Icons.Default.Pause else Icons.Default.PlayArrow,null,modifier=Modifier.size(40.dp))}
+     IconButton(onClick=next){Icon(Icons.Default.SkipNext,null,tint=Color.White,modifier=Modifier.size(32.dp))}
+     IconButton(onClick={repeat=!repeat}){Icon(Icons.Default.Repeat,null,tint=if(repeat)t.accent else Color.LightGray,modifier=Modifier.size(20.dp))}
+    }
+    Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp)){listOf("آهنگ‌ها","علاقه‌مندی").forEach{v->Surface(color=if(tab==v)t.accent.copy(alpha=.17f)else Color.Transparent,shape=RoundedCornerShape(24.dp),modifier=Modifier.padding(end=8.dp).clickable{tab=v}){Text(v,color=if(tab==v)t.accent else Color.LightGray,modifier=Modifier.padding(horizontal=17.dp,vertical=9.dp),fontSize=12.sp)}}}
+    if(tracks.isEmpty()){Column(Modifier.fillMaxWidth().weight(1f),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.LibraryMusic,null,tint=t.accent,modifier=Modifier.size(38.dp));Text("کتابخانه موسیقی",color=Color.White,fontWeight=FontWeight.Bold);Text("برای نمایش آهنگ‌های گوشی دسترسی لازم است.",color=Color.LightGray,fontSize=12.sp);TextButton(onClick=requestPermission){Text("اعطای دسترسی",color=t.accent)}}}
+    else{val shown=if(tab=="علاقه‌مندی")tracks.filter{it.id in favorites}else tracks
+     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp),contentPadding=PaddingValues(bottom=12.dp)){
+      itemsIndexed(shown,key={_,v->v.id}){_,song->val index=tracks.indexOfFirst{it.id==song.id}
+       Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).clickable{title=song.title;artist=song.artist;play(index)}.padding(horizontal=7.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically){
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(12.dp)).background(t.accent.copy(alpha=.14f)),contentAlignment=Alignment.Center){Icon(Icons.Default.MusicNote,null,tint=t.accent)}
+        Column(Modifier.weight(1f).padding(start=12.dp,end=3.dp)){Text(song.title,color=Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(song.artist,color=Color.LightGray,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)}
+        IconButton(onClick={favorites=if(song.id in favorites)favorites-song.id else favorites+song.id}){Icon(if(song.id in favorites)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null,tint=if(song.id in favorites)t.accent else Color.LightGray,modifier=Modifier.size(19.dp))}
+        IconButton(onClick={title=song.title;artist=song.artist;play(index)}){Icon(Icons.Default.PlayArrow,null,tint=t.accent,modifier=Modifier.size(24.dp))}
+       }
+      }
+     }
+    }
+   }
+  }
+ }
 }
+
+@Composable private fun CrystalGem(t:PlayerTheme,m:Modifier){Box(m.clip(CircleShape).background(Brush.radialGradient(listOf(t.glow.copy(alpha=.25f),t.accent.copy(alpha=.1f),t.bg))),contentAlignment=Alignment.Center){Canvas(Modifier.fillMaxSize()){val c=Offset(size.width/2,size.height/2);val r=size.minDimension*.34f;val p=listOf(Offset(c.x,c.y-r),Offset(c.x+r*.72f,c.y-r*.35f),Offset(c.x+r*.72f,c.y+r*.48f),Offset(c.x,c.y+r),Offset(c.x-r*.72f,c.y+r*.48f),Offset(c.x-r*.72f,c.y-r*.35f));for(i in p.indices)drawLine(t.glow.copy(alpha=.9f),p[i],p[(i+1)%p.size],2.5f,cap=StrokeCap.Round);drawLine(Color.White.copy(alpha=.6f),p[0],p[3],1.5f);drawLine(t.accent,p[1],p[4],1.5f);drawCircle(t.accent,4f,c)}}}
+
+@Composable private fun Spectrum(t:PlayerTheme,m:Modifier){val tr= rememberInfiniteTransition(label="spectrum");val phase by tr.animateFloat(0f,(2*PI).toFloat(),infiniteRepeatable(tween(1100,easing=FastOutSlowInEasing),RepeatMode.Restart),label="phase");Canvas(m){val n=44;for(i in 0 until n){val wave=(sin(phase+i*.42f)+1f)/2f;val envelope=.25f+.75f*(1-kotlin.math.abs(i-n/2f)/(n/2f));val h=size.height*(.12f+wave*envelope*.78f);val w=size.width/n*.62f;val x=i*size.width/n+(size.width/n-w)/2;drawRoundRect(Brush.verticalGradient(listOf(t.glow,t.accent.copy(alpha=.42f))),Offset(x,(size.height-h)/2),androidx.compose.ui.geometry.Size(w,h),androidx.compose.ui.geometry.CornerRadius(w))}}}
