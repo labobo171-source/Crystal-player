@@ -108,6 +108,8 @@ private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,pl
  var repeat by remember{mutableStateOf(false)}
  var favorites by remember{mutableStateOf(setOf<Long>())}
  var clock by remember{mutableStateOf("")};var date by remember{mutableStateOf("")}
+ var position by remember{mutableFloatStateOf(0f)}
+ var duration by remember{mutableFloatStateOf(0f)}
  val t=themes[themeIndex]
  LaunchedEffect(Unit){while(true){
   playing=player?.isPlaying==true
