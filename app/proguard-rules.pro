@@ -1,1 +1,0 @@
-# Crystal Player release rules
