@@ -123,8 +123,8 @@ private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,pl
   delay(500)
  }}
  MaterialTheme(colorScheme=darkColorScheme(primary=t.accent,background=t.bg,surface=t.surface)){
-  Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.bg,t.mid,t.surface,t.bg)))){
-   Canvas(Modifier.fillMaxSize()){for(i in 0..8){val x=size.width*(i+0.5f)/9;drawCircle(t.accent.copy(alpha=.045f),2.5f+(i%3),Offset(x,size.height*(.16f+(i%5)*.15f)))}}
+  Box(Modifier.fillMaxSize().background(t.bg)){
+   ThemeBackdrop(themeIndex,t)
    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=21.dp)){
     Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
      Column{Text("C R Y S T A L",color=t.accent,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("PLAYER",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)}
@@ -169,6 +169,48 @@ private fun CrystalPlayerScreen(tracks:List<Track>,requestPermission:()->Unit,pl
     }
    }
   }
+ }
+}
+
+
+@Composable
+private fun ThemeBackdrop(themeIndex:Int,t:PlayerTheme){
+ Canvas(Modifier.fillMaxSize()){
+  val w=size.width;val h=size.height
+  drawRect(Brush.verticalGradient(listOf(t.bg,t.mid,t.surface,t.bg)))
+  when(themeIndex){
+   0->{ // Spring: soft dawn, distant hills and floating leaves
+    val sun=Offset(w*.78f,h*.24f);drawCircle(Brush.radialGradient(listOf(Color(0xFFB8FFE3).copy(alpha=.25f),Color(0xFF69E6B9).copy(alpha=.03f),Color.Transparent),sun,w*.34f),w*.34f,sun)
+    val hill1=androidx.compose.ui.graphics.Path().apply{moveTo(0f,h*.66f);cubicTo(w*.25f,h*.48f,w*.48f,h*.76f,w*.72f,h*.58f);cubicTo(w*.86f,h*.48f,w*.94f,h*.58f,w,h*.52f);lineTo(w,h);lineTo(0f,h);close()}
+    drawPath(hill1,Color(0xFF2D8A70).copy(alpha=.18f))
+    for(i in 0..13){val x=w*((i*37%97)/100f);val y=h*((i*23%73)/100f);rotate((i*31%100).toFloat(),Offset(x,y)){drawOval(t.glow.copy(alpha=.16f),Offset(x,y),androidx.compose.ui.geometry.Size(13f,6f));drawLine(t.accent.copy(alpha=.18f),Offset(x-5,y+3),Offset(x+7,y-3),1f)}}
+   }
+   1->{ // Summer: glowing sun and ocean horizon
+    val sun=Offset(w*.5f,h*.34f);drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE6A4).copy(alpha=.3f),Color(0xFFFFC45B).copy(alpha=.08f),Color.Transparent),sun,w*.43f),w*.43f,sun);drawCircle(Color(0xFFFFD477).copy(alpha=.2f),w*.105f,sun)
+    for(i in 0..5){val y=h*(.57f+i*.055f);val p=androidx.compose.ui.graphics.Path().apply{moveTo(0f,y);cubicTo(w*.25f,y-18,w*.42f,y+17,w*.66f,y);cubicTo(w*.82f,y-12,w*.9f,y+8,w,y-2)};drawPath(p,Color(0xFF66C9E8).copy(alpha=.15f-i*.012f),style=androidx.compose.ui.graphics.drawscope.Stroke(2f))}
+   }
+   2->{ // Autumn: ember sky and falling leaves
+    val glow=Offset(w*.78f,h*.22f);drawCircle(Brush.radialGradient(listOf(Color(0xFFFFA45C).copy(alpha=.26f),Color.Transparent),glow,w*.4f),w*.4f,glow)
+    for(i in 0..20){val x=w*((i*29%101)/100f);val y=h*((i*41%93)/100f);rotate((i*47%160).toFloat(),Offset(x,y)){drawOval(Color(0xFFFFA05A).copy(alpha=.12f),Offset(x,y),androidx.compose.ui.geometry.Size(17f,9f));drawLine(Color(0xFFFFD0A0).copy(alpha=.14f),Offset(x+2,y+7),Offset(x+13,y+1),1f)}}
+    val ridge=androidx.compose.ui.graphics.Path().apply{moveTo(0f,h*.76f);lineTo(w*.22f,h*.64f);lineTo(w*.38f,h*.73f);lineTo(w*.61f,h*.59f);lineTo(w*.82f,h*.7f);lineTo(w,h*.61f);lineTo(w,h);lineTo(0f,h);close()};drawPath(ridge,Color(0xFF9A4829).copy(alpha=.16f))
+   }
+   3->{ // Winter: icy glow and snow crystals
+    val glow=Offset(w*.5f,h*.28f);drawCircle(Brush.radialGradient(listOf(Color(0xFFD8F8FF).copy(alpha=.2f),Color.Transparent),glow,w*.5f),w*.5f,glow)
+    for(i in 0..35){val x=w*((i*31%101)/100f);val y=h*((i*43%97)/100f);val r=2f+(i%3)*1.5f;drawCircle(Color(0xFFD8F8FF).copy(alpha=.22f),r,Offset(x,y));if(i%4==0){drawLine(t.glow.copy(alpha=.22f),Offset(x-r*3,y),Offset(x+r*3,y),1f);drawLine(t.glow.copy(alpha=.22f),Offset(x,y-r*3),Offset(x,y+r*3),1f)}}
+    val mountain=androidx.compose.ui.graphics.Path().apply{moveTo(0f,h*.78f);lineTo(w*.3f,h*.55f);lineTo(w*.42f,h*.68f);lineTo(w*.68f,h*.49f);lineTo(w,h*.75f);lineTo(w,h);lineTo(0f,h);close()};drawPath(mountain,Color(0xFF7CCDE8).copy(alpha=.12f))
+   }
+   4->{ // Neon: perspective grid and luminous rings
+    val center=Offset(w*.5f,h*.38f);for(i in 1..5)drawCircle(t.accent.copy(alpha=.07f-i*.008f),w*(.11f+i*.085f),center,style=androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+    for(i in -6..6){drawLine(t.accent.copy(alpha=.09f),Offset(w*.5f+i*w*.14f,h*.53f),Offset(w*.5f+i*w*.3f,h),1f)}
+    for(i in 0..9){val y=h*(.57f+i*.045f);drawLine(t.glow.copy(alpha=.07f),Offset(0f,y),Offset(w,y),1f)}
+   }
+   else->{ // Black gold: fine metallic arcs and geometric framing
+    val center=Offset(w*.5f,h*.36f);for(i in 0..5)drawCircle(t.accent.copy(alpha=.12f-i*.014f),w*(.18f+i*.105f),center,style=androidx.compose.ui.graphics.drawscope.Stroke(1.2f))
+    for(i in 0..3){val inset=w*(.07f+i*.045f);drawLine(t.accent.copy(alpha=.12f),Offset(inset,h*.12f),Offset(inset,h*.88f),1f);drawLine(t.accent.copy(alpha=.12f),Offset(w-inset,h*.12f),Offset(w-inset,h*.88f),1f)}
+    drawCircle(t.glow.copy(alpha=.12f),w*.06f,Offset(w*.5f,h*.36f))
+   }
+  }
+  for(i in 0..10){val x=w*(i+.5f)/11f;val y=h*(.12f+(i*17%67)/100f);drawCircle(t.glow.copy(alpha=.055f),2f+(i%3),Offset(x,y))}
  }
 }
 
